@@ -376,13 +376,11 @@
   }
 
   /* ---------- Katalog ---------- */
-  const state = { acara: 'semua', warna: '', q: '', ukuran: '', hijab: false, sort: 'populer' };
+  const state = { warna: '', q: '', ukuran: '', hijab: false, sort: 'populer' };
 
   function cardHTML(item, i) {
     const v = views(item);
     const alt = v[1] && v[1].src ? mediaHTML(item, v[1], 'alt') : '';
-    // acara kedua disembunyikan di HP agar kode tidak terpotong
-    const acara = item.acara.slice(0, 2).map((a, i) => `<span class="acara-${i + 1}"> · ${acaraLabel[a]}</span>`).join('');
     return `<article class="card" data-id="${item.id}" style="--i:${i}">
       <div class="card-visual">
       <button class="card-media" data-detail="${item.id}" data-cursor="view" data-cursor-label="Lihat" aria-label="Lihat detail ${esc(item.nama)}">
@@ -395,7 +393,6 @@
       </button>
       </div>
       <div class="card-body">
-        <p class="card-code">${item.id}${acara}</p>
         <h3 class="card-name"><button data-detail="${item.id}">${esc(item.nama)}</button></h3>
         <p class="card-meta">
           <i class="swatch" style="background:${item.ilustrasi?.atas || '#ddd'}"></i>${esc(item.warna)}
@@ -415,7 +412,6 @@
   function filtered() {
     const q = state.q.trim().toLowerCase();
     let list = KATALOG.filter((it) => {
-      if (state.acara !== 'semua' && !it.acara.includes(state.acara)) return false;
       if (state.warna && it.keluarga !== state.warna) return false;
       if (state.ukuran && !it.ukuran.includes(state.ukuran)) return false;
       if (state.hijab && !it.hijab) return false;
@@ -435,7 +431,7 @@
   }
 
   function isFiltered() {
-    return state.acara !== 'semua' || state.warna || state.q || state.ukuran || state.hijab;
+    return state.warna || state.q || state.ukuran || state.hijab;
   }
 
   function renderGrid() {
@@ -453,29 +449,6 @@
   }
 
   function initCatalog() {
-    // tab acara
-    const tabs = $('#acaraTabs');
-    tabs.innerHTML = [{ id: 'semua', label: 'Semua' }, ...ACARA]
-      .map((a) => `<button role="tab" data-acara="${a.id}" aria-selected="${a.id === state.acara}">${a.label}</button>`)
-      .join('') + '<span class="tabs-indicator" aria-hidden="true"></span>';
-    const moveIndicator = () => {
-      const active = $('[aria-selected="true"]', tabs);
-      const ind = $('.tabs-indicator', tabs);
-      ind.style.width = active.offsetWidth + 'px';
-      ind.style.transform = `translateX(${active.offsetLeft}px)`;
-    };
-    tabs.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-acara]');
-      if (!b) return;
-      state.acara = b.dataset.acara;
-      $$('[data-acara]', tabs).forEach((x) => x.setAttribute('aria-selected', x === b));
-      moveIndicator();
-      renderGrid();
-    });
-    addEventListener('resize', moveIndicator);
-    document.fonts?.ready.then(moveIndicator);
-    moveIndicator();
-
     // swatch warna
     const sw = $('#swatches');
     sw.innerHTML = `<button class="sw sw-all" data-warna="" aria-pressed="true" data-label="Semua warna" aria-label="Semua warna"></button>`
@@ -502,12 +475,10 @@
     });
 
     const reset = () => {
-      Object.assign(state, { acara: 'semua', warna: '', q: '', ukuran: '', hijab: false });
+      Object.assign(state, { warna: '', q: '', ukuran: '', hijab: false });
       $('#searchInput').value = '';
       $('#sizeSelect').value = '';
       $('#hijabToggle').setAttribute('aria-pressed', 'false');
-      $$('[data-acara]', tabs).forEach((x) => x.setAttribute('aria-selected', x.dataset.acara === 'semua'));
-      moveIndicator();
       syncSwatches();
       renderGrid();
     };
