@@ -457,6 +457,8 @@ em { font-style: italic; }
   margin: 0 auto;
   padding: clamp(80px, 11vw, 150px) var(--gutter) 0;
 }
+/* katalog langsung di bawah marquee: jarak atas lebih rapat */
+.section.catalog { padding-top: clamp(44px, 5vw, 72px); }
 .section-head { text-align: center; display: flex; flex-direction: column; align-items: center; margin-bottom: clamp(36px, 5vw, 60px); }
 .section-head .section-lead { margin-inline: auto; }
 
@@ -1603,6 +1605,7 @@ dialog.show::backdrop { opacity: 1; }
   .hide-mobile { display: none !important; }
 
   .section { padding-top: 72px; }
+  .section.catalog { padding-top: 36px; }
   .section-head { margin-bottom: 30px; }
   .section-title { font-size: clamp(2.1rem, 9.4vw, 2.6rem); }
   .section-lead { font-size: .95rem; margin-top: 12px; }
