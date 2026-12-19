@@ -23,7 +23,7 @@ Semua isi ada di **`js/katalog.js`**, jadi file lain tidak perlu disentuh.
 - **Nomor WhatsApp**: `whatsapp: '628139100260'` (awali dengan 62, tanpa 0 di depan)
 - **Harga**: angka `harga` di tiap kebaya adalah **contoh**. Sesuaikan dengan harga asli.
 - **Kebaya baru**: salin satu blok `{ id: 'EA-xx', ... }`, lalu ubah isinya. `id` harus unik.
-- **Promo**: isi `promo: { teks: 'Diskon 10% bulan ini', sampai: '2026-10-31' }`. Promo hilang sendiri setelah tanggalnya lewat.
+- **Promo / pengumuman**: pita pengumuman di atas halaman sudah dihapus, jadi isian `pengumuman` dan `promo` saat ini tidak tampil di website.
 - **FAQ & panduan ukuran**: ubah di bagian `FAQ` dan `PANDUAN_UKURAN`. Isinya masih umum, jadi sesuaikan dengan kebijakan butik (jaminan, durasi sewa, ukuran asli).
 
 ## Menambah foto asli

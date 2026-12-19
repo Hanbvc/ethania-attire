@@ -27,11 +27,8 @@ ETHANIA.CONFIG = {
   // Jam operasional (WIB). hariTutup: 0 = Minggu, 1 = Senin, dst.
   jam: { buka: 10, tutup: 18, hariTutup: [0] },
   durasiSewa: '3 hari',
-  // Teks pita pengumuman di paling atas halaman
+  // pengumuman & promo: saat ini TIDAK ditampilkan (pita pengumuman di atas halaman sudah dihapus).
   pengumuman: 'Ready to Rent — bisa langsung fitting di butik, Jl. Kaliurang No. 46 Malang',
-  // Promo opsional. Isi seperti contoh di bawah, atau null untuk menyembunyikan.
-  // Promo otomatis hilang setelah tanggal "sampai".
-  // promo: { teks: 'Diskon 10% untuk sewa bulan ini', sampai: '2026-10-31' },
   promo: null,
   // Kebaya yang tampil bergantian di hero (pakai id dari KATALOG)
   unggulan: ['KBP-PINK-002', 'KBP-SOFTBLUE-001', 'KBH-CKLT-KC-018', 'KBH-NVY-019'],

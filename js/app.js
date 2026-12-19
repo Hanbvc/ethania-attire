@@ -115,13 +115,6 @@
     new IntersectionObserver((entries, obs) => {
       if (entries.some((e) => e.isIntersecting)) { loadMap(); obs.disconnect(); }
     }, { rootMargin: '400px' }).observe(map);
-
-    // pengumuman + promo
-    let teks = CONFIG.pengumuman;
-    if (CONFIG.promo && CONFIG.promo.teks && (!CONFIG.promo.sampai || nowWIB().iso <= CONFIG.promo.sampai)) {
-      teks = `✦ ${CONFIG.promo.teks} ✦`;
-    }
-    $('#announceText').textContent = teks;
   }
 
   /* ---------- Status buka / tutup ---------- */
