@@ -66,49 +66,50 @@
     <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/></g></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 8l3 3"/></g></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.8v6.4l5.2-3.2z"/></g></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></g></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
   </svg>
 
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="app">
     <aside class="side" id="side" aria-label="Menu utama">
-      <a class="side-brand" href="#ringkasan">
-        <span class="side-orn" data-ornamen></span>
-        <span class="side-brand-text">
-          <span class="side-name">Ethania Attire</span>
-          <span class="side-sub">Back Office · ERP</span>
-        </span>
-      </a>
+      <div class="side-top">
+        <a class="side-brand" href="#ringkasan">
+          <span class="side-orn" data-ornamen></span>
+          <span class="side-brand-text">
+            <span class="side-name">Ethania Attire</span>
+          </span>
+        </a>
+        <button class="icon-btn side-close" id="sideClose" type="button" aria-label="Tutup menu"><svg class="ic"><use href="#i-chev-l"/></svg></button>
+      </div>
 
       <!-- iPhone: pencarian global dipindah ke sini (lihat admin.js) -->
       <div class="side-search" id="sideSearch"></div>
 
       <nav class="side-nav">
-        <p class="side-label">Utama</p>
         <a href="#ringkasan" data-route="ringkasan"><svg class="ic"><use href="#i-grid"/></svg><span>Ringkasan</span></a>
         <a href="#pesanan" data-route="pesanan"><svg class="ic"><use href="#i-receipt"/></svg><span>Pesanan Sewa</span><em class="side-badge" data-badge="pesanan" hidden></em></a>
         <a href="#kalender" data-route="kalender"><svg class="ic"><use href="#i-cal"/></svg><span>Kalender</span></a>
 
-        <p class="side-label">Operasional</p>
         <a href="#inventaris" data-route="inventaris"><svg class="ic"><use href="#i-hanger"/></svg><span>Inventaris</span></a>
         <a href="#perawatan" data-route="perawatan"><svg class="ic"><use href="#i-wash"/></svg><span>Perawatan</span><em class="side-badge" data-badge="perawatan" hidden></em></a>
         <a href="#pelanggan" data-route="pelanggan"><svg class="ic"><use href="#i-users"/></svg><span>Pelanggan</span></a>
 
-        <p class="side-label">Keuangan</p>
         <a href="#keuangan" data-route="keuangan"><svg class="ic"><use href="#i-wallet"/></svg><span>Keuangan</span></a>
         <a href="#pengaturan" data-route="pengaturan"><svg class="ic"><use href="#i-gear"/></svg><span>Pengaturan</span></a>
-        <button class="side-demo" id="demoBtn" type="button" aria-pressed="false" title="Coba dashboard dengan data contoh"><svg class="ic"><use href="#i-play"/></svg><span id="demoLabel">Demo</span><i class="demo-switch" aria-hidden="true"></i></button>
       </nav>
 
       <div class="side-foot">
-        <!-- iPhone: tombol tema & bahasa dipindah ke sini (lihat admin.js) -->
+        <!-- tombol tema & bahasa dipindah ke sini (lihat admin.js) -->
         <div class="side-prefs" id="sidePrefs">
-          <div class="side-pref" id="prefTema"><span>Tema</span></div>
-          <div class="side-pref" id="prefBahasa"><span>Bahasa</span></div>
+          <div class="side-pref" id="prefStatus"></div>
+          <div class="side-pref" id="prefTema"></div>
         </div>
         <a class="side-link" href="../index.html" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"/></svg>Lihat website</a>
         <div class="side-user">
-          <span class="avatar avatar-gold">EA</span>
-          <span><b>Admin Butik</b><small>Jl. Kaliurang No. 46</small></span>
+          <span class="avatar avatar-gold" id="sideUserAvatar" translate="no">EA</span>
+          <span><b id="sideUserName" translate="no">Admin</b></span>
+          <button class="icon-btn side-logout" id="logoutBtn" type="button" aria-label="Logout" title="Logout"><svg class="ic"><use href="#i-logout"/></svg></button>
         </div>
         <button class="side-credit" id="sideCredit" type="button" translate="no" aria-controls="creditPop">made with love <span class="heart" aria-hidden="true">❤️</span></button>
       </div>
@@ -117,31 +118,26 @@
 
     <div class="main">
       <header class="top">
-        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="side" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-controls="side" aria-expanded="true"><svg class="ic"><use href="#i-menu"/></svg></button>
         <div class="top-title">
-          <p class="eyebrow" id="crumb">Dashboard</p>
           <h1 id="pageTitle">Ringkasan</h1>
         </div>
 
         <div class="top-search" id="searchBox">
           <svg class="ic"><use href="#i-search"/></svg>
-          <input type="search" id="searchInput" placeholder="Cari pesanan, pelanggan, kebaya…" autocomplete="off" aria-label="Pencarian global" aria-controls="searchResults">
+          <input type="search" id="searchInput" placeholder="Cari…" autocomplete="off" aria-label="Pencarian global" aria-controls="searchResults">
           <kbd>/</kbd>
           <div class="pop search-pop" id="searchResults" hidden></div>
         </div>
 
         <div class="top-actions">
           <span class="sync-chip wait" id="syncChip" role="status">Memuat data…</span>
-          <button class="icon-btn" id="themeBtn" aria-label="Ganti tema"><svg class="ic ic-moon"><use href="#i-moon"/></svg><svg class="ic ic-sun"><use href="#i-sun"/></svg></button>
-          <div class="lang-switch" id="langSwitch" role="group" aria-label="Bahasa">
-            <button type="button" data-lang="id" aria-pressed="true" translate="no" title="Bahasa Indonesia">ID</button>
-            <button type="button" data-lang="en" aria-pressed="false" translate="no" title="English">EN</button>
-          </div>
+          <button class="icon-btn" id="themeBtn" aria-label="Ganti tema"><svg class="ic ic-moon"><use href="#i-moon"/></svg><svg class="ic ic-sun"><use href="#i-sun"/></svg><span class="theme-label">Tema</span></button>
           <button class="btn btn-dark new-btn" data-new-order data-write aria-label="Pesanan baru"><svg class="ic"><use href="#i-plus"/></svg><span>Pesanan Baru</span></button>
         </div>
       </header>
 
-      <p class="notice" id="notice" role="note" hidden><svg class="ic"><use href="#i-alert"/></svg><span id="noticeText"></span><button class="notice-act" id="noticeAct" type="button" hidden>Keluar demo</button></p>
+      <p class="notice" id="notice" role="note" hidden><svg class="ic"><use href="#i-alert"/></svg><span id="noticeText"></span></p>
       <main class="view" id="view" tabindex="-1"></main>
     </div>
   </div>
@@ -168,18 +164,18 @@
           <div class="fields">
             <label class="field span-2"><span>Nama pelanggan</span><input id="fNama" name="nama" required autocomplete="off" placeholder="Nama lengkap"></label>
             <label class="field"><span>No. WhatsApp</span><input id="fTelp" name="telp" required inputmode="tel" autocomplete="off" placeholder="0813 xxxx xxxx"></label>
-            <label class="field"><span>Kampus / domisili <em>(opsional)</em></span><input id="fAsal" name="asal" autocomplete="off" placeholder="mis. Universitas Brawijaya"></label>
+            <label class="field"><span>Kampus / domisili</span><input id="fAsal" name="asal" autocomplete="off"></label>
           </div>
         </fieldset>
 
         <fieldset>
           <legend>Kebaya &amp; jadwal</legend>
           <div class="fields">
-            <label class="field span-2"><span>Kebaya <em>(all size, disesuaikan saat fitting)</em></span><select id="fKebaya" name="kebaya" required></select></label>
+            <label class="field span-2"><span>Kebaya</span><select id="fKebaya" name="kebaya" required></select></label>
             <label class="field"><span>Acara</span><select id="fAcara" name="acara" required></select></label>
-            <label class="field"><span>Tanggal fitting <em>(opsional)</em></span><input type="date" id="fTglFitting" name="tglFitting"></label>
+            <label class="field"><span>Tanggal fitting</span><input type="date" id="fTglFitting" name="tglFitting"></label>
             <label class="field"><span>Tanggal ambil</span><input type="date" id="fTglAmbil" name="tglAmbil" required></label>
-            <label class="field"><span>Tanggal dikembalikan <em>(otomatis +2 hari, bisa diubah)</em></span><input type="date" id="fTglKembali" name="tglKembali" required></label>
+            <label class="field"><span>Tanggal dikembalikan</span><input type="date" id="fTglKembali" name="tglKembali" required></label>
           </div>
           <div class="avail" id="availBox" aria-live="polite"></div>
         </fieldset>
@@ -206,7 +202,7 @@
             <label class="field"><span>Jaminan</span>
               <select id="fJaminan" name="jaminan"><option value="KTM">KTM (kartu mahasiswa)</option><option value="KTP">KTP</option><option value="Uang">Uang jaminan</option></select>
             </label>
-            <label class="field"><span>Catatan <em>(opsional)</em></span><input id="fCatatan" name="catatan" autocomplete="off" placeholder="mis. minta dipendekkan 2 cm"></label>
+            <label class="field"><span>Catatan</span><input id="fCatatan" name="catatan" autocomplete="off"></label>
           </div>
         </fieldset>
       </div>
@@ -247,10 +243,8 @@
     <div class="gate-card">
       <span class="gate-orn" data-ornamen></span>
       <p class="gate-brand">Ethania Attire</p>
-      <p class="gate-sub">Back Office · ERP</p>
       <div class="gate-body" id="gateBody"></div>
     </div>
-    <p class="gate-foot">Persewaan Kebaya Premium · Jl. Kaliurang No. 46, Malang</p>
   </section>
 
   <div class="tip" id="tip" role="tooltip"></div>
@@ -265,7 +259,6 @@
 
   <script src="../js/katalog.js" defer></script>
   <script src="../js/ilustrasi.js" defer></script>
-  <script src="js/demo.js" defer></script>
   <script src="js/data.js" defer></script>
   <script src="js/charts.js" defer></script>
   <script src="js/i18n.js" defer></script>

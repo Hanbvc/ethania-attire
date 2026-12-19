@@ -9,9 +9,9 @@
   'use strict';
 
   const KEY = 'ethania-erp-bahasa';
-  // bawaan: English; pilihan Indonesia disimpan per perangkat
+  // selalu English; tidak ada tombol pilihan bahasa
   let lang = 'en';
-  try { if (localStorage.getItem(KEY) === 'id') lang = 'id'; } catch (e) { /* penyimpanan diblokir: pakai bawaan */ }
+  try { localStorage.removeItem(KEY); } catch (e) { /* penyimpanan diblokir */ }
 
   /* ---------- kamus: teks utuh ----------
      Istilah bisnis penyewaan yang dipakai konsisten:
@@ -19,12 +19,53 @@
      check out (serahkan) / check in (terima kembali), down payment (DP), security deposit (jaminan uang),
      balance due (sisa), accounts receivable (sisa tagihan), utilisation, average order value. */
   const EN = {
+    'Login': 'Login',
+    'Logout': 'Sign out',
+    'Nama lengkap': 'Full name',
+    'Email': 'Email',
+    'Kata sandi': 'Password',
+    'Kode pengaturan': 'Setup code',
+    'Buat akun pemilik': 'Create owner account',
+    'Buat akun': 'Create account',
+    'Akun saya': 'My account',
+    'Pengguna': 'Users',
+    'Peran': 'Role',
+    'Pemilik': 'Owner',
+    'Tambah pengguna': 'Add user',
+    'Ganti kata sandi': 'Change password',
+    'Kata sandi saat ini': 'Current password',
+    'Kata sandi baru': 'New password',
+    'Reset sandi': 'Reset password',
+    'Hapus pengguna': 'Delete user',
+    'Pengguna ditambahkan': 'User added',
+    'Pengguna dihapus': 'User deleted',
+    'Peran diubah': 'Role updated',
+    'Kata sandi diganti': 'Password changed',
+    'Kata sandi direset': 'Password reset',
+    'Tidak bisa terhubung ke server': 'Cannot reach the server',
+    'Tidak bisa menjangkau server.': 'Cannot reach the server.',
+    'Tidak bisa terhubung ke server. Periksa koneksi internet.': 'Cannot reach the server. Check your internet connection.',
+    'Gagal masuk. Coba lagi.': 'Sign-in failed. Try again.',
+    'Email atau kata sandi salah.': 'Incorrect email or password.',
+    'Kode pengaturan salah.': 'Incorrect setup code.',
+    'Akun pemilik sudah dibuat.': 'The owner account already exists.',
+    'Terlalu banyak percobaan. Coba lagi dalam 15 menit.': 'Too many attempts. Try again in 15 minutes.',
+    'Terlalu banyak percobaan. Coba lagi nanti.': 'Too many attempts. Try again later.',
+    'Kata sandi minimal 8 karakter.': 'Password must be at least 8 characters.',
+    'Email tidak valid.': 'Invalid email address.',
+    'Username sudah dipakai.': 'This email is already registered.',
+    'Kata sandi saat ini salah.': 'Current password is incorrect.',
+    'Sesi berakhir. Muat ulang halaman lalu masuk lagi.': 'Session expired. Reload the page and sign in again.',
+    'Akun ini hanya bisa melihat. Minta pemilik mengubah peran Anda menjadi Editor.': 'This account is view-only. Ask the owner to change your role to Editor.',
+    'Data yang diubah sudah tidak ada. Muat ulang halaman.': 'The item you changed no longer exists. Reload the page.',
+    'Data terlalu besar. Kecilkan ukuran foto.': 'Data too large. Use a smaller photo.',
+    'Kata sandi baru untuk pengguna ini (minimal 8 karakter):': 'New password for this user (at least 8 characters):',
     // navigasi & kerangka
     'Ringkasan': 'Overview', 'Pesanan Sewa': 'Rental Orders', 'Kalender': 'Calendar', 'Inventaris': 'Inventory',
     'Perawatan': 'Maintenance', 'Pelanggan': 'Customers', 'Keuangan': 'Finance', 'Pengaturan': 'Settings',
     'Utama': 'Main', 'Operasional': 'Operations', 'Laporan': 'Reports', 'Butik': 'Store', 'Menu utama': 'Main menu',
     'Dashboard': 'Dashboard', 'Transaksi': 'Transactions', 'CRM': 'CRM', 'Admin Butik': 'Store Admin',
-    'Lihat website': 'View website', 'Buka menu': 'Open menu', 'Ganti tema': 'Switch theme', 'Bahasa': 'Language', 'Tema': 'Theme',
+    'Lihat website': 'View website', 'Buka menu': 'Open menu', 'Tutup menu': 'Close menu', 'Ganti tema': 'Switch theme', 'Bahasa': 'Language', 'Tema': 'Theme',
     'Pencarian global': 'Global search', 'Cari pesanan, pelanggan…': 'Search orders, customers…', 'Cari pesanan, pelanggan, kebaya…': 'Search orders, customers, or kebayas…',
     'Pesanan Baru': 'New Order', 'Pesanan baru': 'New order', 'Transaksi baru': 'New transaction', 'Tutup': 'Close',
     'Persewaan Kebaya Premium': 'Premium Kebaya Rental', 'Back Office · ERP': 'Back Office · ERP',
@@ -125,6 +166,11 @@
     'Filter ukuran': 'Filter by size', 'Filter warna': 'Filter by colour', 'Filter status koleksi': 'Filter by item status',
     'Kebaya & acara': 'Kebaya & occasion', 'Jadwal sewa': 'Rental period', 'Pilih semua di halaman ini': 'Select all on this page',
     'Ketuk pesanan untuk memilih': 'Tap orders to select them', 'pesanan dipilih': 'selected',
+    // tampilan minimal
+    'Belum ada data.': 'No data yet.', 'Tidak ada hasil.': 'No results.', 'Belum cukup data.': 'Not enough data yet.',
+    'Tidak ada yang tersedia.': 'Nothing available.', 'Belum ada pelanggan.': 'No customers yet.', 'Cari…': 'Search…',
+    'Cari tanggal': 'Find a date', 'Libur': 'Closed', 'Dibatalkan': 'Cancelled', 's.d. 18.00': 'by 6 PM', 'Aktif': 'Active',
+    '0 dipilih': '0 selected',
     'Pesanan, jadwal, dan riwayatnya hilang dari semua menu dan kalender.': 'The order, its schedule, and its history will be removed from all modules and the calendar.',
     'Data pelanggan tetap tersimpan.': 'Customer records will be retained.',
     'Tindakan ini tidak bisa dibatalkan. Unduh cadangan di Pengaturan bila perlu.': 'This action cannot be undone. Download a backup from Settings if needed.',
@@ -213,7 +259,6 @@
     'Koleksi hilang dari Inventaris, kalender, dan form pesanan.': 'The item will be removed from Inventory, the calendar, and the order form.',
     'Koleksi ini berasal dari katalog website dan tetap tampil di website publik sampai katalognya diperbarui.': 'This item comes from the website catalogueue and will remain on the public website until the catalogue is updated.',
     'mis. Brokat Prancis dengan payet halus': 'e.g. French brocade with fine sequins', 'mis. Rose Gold': 'e.g. Rose Gold', 'mis. Rose Gold Glam': 'e.g. Rose Gold Glam',
-    'Jarang disewa — coba tampilkan di Colour Stories website atau beri promo bulan ini.': 'Low demand — feature it in Colour Stories on the website or run a promotion this month.',
     'Biru': 'Blue', 'Merah': 'Red', 'Hijau': 'Green', 'Kuning': 'Yellow', 'Ungu': 'Purple', 'Putih': 'White', 'Hitam': 'Black', 'Coklat': 'Brown', 'Abu-abu': 'Grey',
 
     // perawatan
@@ -326,6 +371,8 @@
     [/^([\d.,]+) pesanan$/, (_, n) => `${n} ${pl(n, 'order', 'orders')}`],
     [/^dari ([\d.,]+) pesanan$/, (_, n) => `across ${n} ${pl(n, 'order', 'orders')}`],
     [/^([\d.,]+) pelanggan$/, (_, n) => `${n} ${pl(n, 'customer', 'customers')}`],
+    [/^([\d.,]+) pengeluaran$/, (_, n) => `${n} ${pl(n, 'expense', 'expenses')}`],
+    [/^\/ ([\d.,]+) tersedia$/, (_, n) => `/ ${n} available`],
     [/^([\d.,]+) pengeluaran tersimpan\.$/, (_, n) => `${n} expense ${pl(n, 'record', 'records')} stored.`],
     [/^([\d.,]+) unit$/, (_, n) => `${n} ${pl(n, 'unit', 'units')}`],
     [/^([\d.,]+) model$/, (_, n) => `${n} ${pl(n, 'model', 'models')}`],

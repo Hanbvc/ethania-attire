@@ -12,7 +12,6 @@
   const CFG = ETHANIA.CONFIG;
   const { dateOf, isoOf, numOf, dow } = util;
   let T = DB.today;
-  const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 
   /* ---------- utilitas ---------- */
   const $ = (s, el = document) => el.querySelector(s);
@@ -115,7 +114,7 @@
   const kswatch = (k) => `<i class="kswatch" style="--a:${k.ilustrasi.atas};--b:${k.ilustrasi.bawah}" aria-hidden="true"></i>`;
   /** foto koleksi bila sudah diunggah, selain itu ilustrasi warna */
   const media = (k, view) => {
-    const src = DB.fotoOf(k.id);
+    const src = DB.fotoSrc(k.id);
     return src ? `<img class="kfoto" src="${src}" alt="Foto ${esc(k.nama)}" loading="lazy" decoding="async">` : ART.kebaya(k, view ? { view } : {});
   };
   const thumb = (k, cls = '') => `<span class="thumb ${cls}">${media(k, 'atas')}</span>`;
@@ -150,7 +149,10 @@
     return `<span class="delta ${cls}"><b>${flat ? '' : ic(ch > 0 ? 'up' : 'down')}${txt}</b>${esc(label)}</span>`;
   }
   const tableHtml = (head, rows, rightFrom = 1) => `<table class="tbl tbl-compact"><thead><tr>${head.map((h, i) => `<th class="${i >= rightFrom ? 'r' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v, i) => `<td class="${i >= rightFrom ? 'r' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const toggleBtn = (id) => `<button class="toggle-view" type="button" data-toggle-table="${id}" aria-pressed="false">${ic('table')}<span>Tabel</span></button>`;
+  const toggleBtn = (id) => `<div class="seg seg-sm" role="group" aria-label="Tampilan">
+    <button type="button" data-toggle-table="${id}" data-view="chart" aria-pressed="true">${ic('chart')}<span>Grafik</span></button>
+    <button type="button" data-toggle-table="${id}" data-view="table" aria-pressed="false">${ic('table')}<span>Tabel</span></button>
+  </div>`;
   const mini = (label, value, small = '', cls = '') => `<article class="card"><p class="kpi-mini-label">${cls ? `<i class="key ${cls}"></i>` : ''}${label}</p><p class="kpi-mini-value">${value}${small ? `<small>${small}</small>` : ''}</p></article>`;
 
   /** jalankan penyimpanan: tombol dinonaktifkan selama proses, galat jadi toast */
@@ -178,14 +180,8 @@
     return false;
   }
 
-  /** berkas untuk viewer: lewat izin unduhan Artifact, atau unduhan biasa saat lokal */
+  /** unduh berkas dari browser */
   async function saveFile(filename, data, mime) {
-    if (IN_CLAUDE) {
-      const dl = await window.claude.use('downloads');
-      if (!dl) { toast('Unduhan tidak tersedia di tampilan ini', 'err'); return; }
-      try { await dl.save({ filename, data }); } catch (e) { if (!e || e.code !== 'declined') toast('Berkas gagal disiapkan', 'err'); }
-      return;
-    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: mime }));
     a.download = filename;
@@ -315,15 +311,13 @@
       <article class="card tile">
         <div class="tile-top"><p class="tile-label">${label}</p><span class="tile-ic">${ic(icon)}</span></div>
         <p class="tile-value">${value}</p>
-        <div class="tile-foot">${d}${foot ? `<span>${foot}</span>` : ''}</div>
+        <div class="tile-foot">${d}</div>
       </article>`;
 
     root.innerHTML = `
       <section class="kpis fade-in">
         <article class="hero">
-          <span class="hero-orn">${ART.ornamen()}</span>
           <p class="hero-label">Pendapatan sewa · ${fd('monY', a)}</p>
-          <p class="hero-range">${fd('d', a)} – ${fd('dy', b)} · termasuk pesanan terjadwal</p>
           <p class="hero-value"><small>Rp</small>${num(cur.pendapatan)}</p>
           ${delta(cur.pendapatan, prev?.pendapatan, { label: vs })}
           ${CH.spark(totB)}
@@ -343,7 +337,7 @@
         ${opsCard()}
         <section class="card card-col ov-rev">
           <header class="card-head">
-            <div><h2 class="card-title">Pendapatan per acara</h2><p class="card-sub">Per ${gran} · berdasarkan tanggal pengambilan kebaya</p></div>
+            <h2 class="card-title">Pendapatan per acara</h2>
             <div class="card-tools">${CH.legend(ACARA)}${toggleBtn('acara')}</div>
           </header>
           <div class="chart chart-fill" id="acaraChart"></div>
@@ -359,18 +353,18 @@
         ${koleksiCard()}
         ${terlarisCard(cur, a, b)}
         <section class="card card-col ov-third">
-          <header class="card-head"><div><h2 class="card-title">Kanal pemesanan</h2><p class="card-sub">Dari mana pesanan datang</p></div></header>
-          ${cur.n ? CH.stack100(kanalRows, { fmt: (v) => num(v) + ' pesanan', pct }) : emptyNote('Belum ada pesanan pada periode ini.')}
+          <header class="card-head"><h2 class="card-title">Kanal pemesanan</h2></header>
+          ${cur.n ? CH.stack100(kanalRows, { fmt: (v) => num(v) + ' pesanan', pct }) : emptyNote('Belum ada pesanan.')}
           ${cur.n && kanalTop ? `<p class="card-foot"><span>Kanal teratas</span><b>${esc(kanalTop.label)}</b><span class="sep">${pct(kanalTop.value / cur.n)} pesanan</span></p>` : ''}
         </section>
         <section class="card card-col ov-third ov-wrap">
-          <header class="card-head"><div><h2 class="card-title">Warna paling dicari</h2><p class="card-sub">Jumlah kebaya disewa per keluarga warna</p></div></header>
-          ${cur.n ? warnaBars(cur.rs) : emptyNote('Muncul setelah ada kebaya yang disewa.')}
+          <header class="card-head"><h2 class="card-title">Warna paling dicari</h2></header>
+          ${cur.n ? warnaBars(cur.rs) : emptyNote('Belum ada data.')}
           ${cur.n && warnaTop ? `<p class="card-foot"><span>Paling dicari</span><b>${esc(warnaTop.label)}</b><span class="sep">${pct(warnaTop.value / (cur.items || 1))} kebaya disewa</span></p>` : ''}
         </section>
         <section class="card card-flush ov-recent">
           <header class="card-head">
-            <div><h2 class="card-title">Pesanan terbaru</h2><p class="card-sub">Dari WhatsApp, Instagram, website & butik</p></div>
+            <h2 class="card-title">Pesanan terbaru</h2>
             <a class="link" href="#pesanan">Semua pesanan ${ic('arrow')}</a>
           </header>
           <div class="table-wrap">
@@ -424,14 +418,14 @@
     return `
       <section class="card ov-ops">
         <header class="card-head">
-          <div><h2 class="card-title">Operasional hari ini</h2><p class="card-sub">${fd('long', T)} · ${tutup ? 'butik tutup (Minggu)' : 'butik buka 10.00 – 18.00'}</p></div>
+          <div><h2 class="card-title">Operasional hari ini</h2><p class="card-sub">${fd('long', T)}${tutup ? ' · Libur' : ''}</p></div>
           <a class="link" href="#kalender">Kalender ${ic('arrow')}</a>
         </header>
         ${late.length ? `<div class="alert">${ic('alert')}<p><b>${late.length} kebaya terlambat dikembalikan</b> <span>— ${late.map((r) => esc(firstName(cust(r).nama)) + ` (${T - r.tglKembali} hari)`).join(', ')}</span></p><button class="btn btn-sm" type="button" data-open="${late[0].id}">Tindak lanjut</button></div>` : ''}
         <div class="ops-cols">
-          ${col('Pengambilan', ambil, (r) => row(r, jamTeks(r.jamAmbil), r.status === 'diambil', 'Sudah diambil'), 'Tidak ada pengambilan')}
-          ${col('Pengembalian', kembali, (r) => row(r, 's.d. 18.00', r.status === 'kembali', 'Sudah kembali'), 'Tidak ada pengembalian')}
-          ${col('Fitting', fitting, (r) => row(r, jamTeks(r.jamFitting), r.status === 'fitting', 'Sudah fitting'), 'Tidak ada jadwal fitting')}
+          ${col('Pengambilan', ambil, (r) => row(r, jamTeks(r.jamAmbil), r.status === 'diambil', 'Sudah diambil'), 'Kosong')}
+          ${col('Pengembalian', kembali, (r) => row(r, 's.d. 18.00', r.status === 'kembali', 'Sudah kembali'), 'Kosong')}
+          ${col('Fitting', fitting, (r) => row(r, jamTeks(r.jamFitting), r.status === 'fitting', 'Sudah fitting'), 'Kosong')}
         </div>
       </section>`;
   }
@@ -445,10 +439,10 @@
     return `
       <section class="card card-col ov-inv">
         <header class="card-head">
-          <div><h2 class="card-title">Status koleksi</h2><p class="card-sub">Posisi ${DB.units.length} unit kebaya hari ini</p></div>
+          <h2 class="card-title">Status koleksi</h2>
           <a class="link" href="#inventaris">Inventaris ${ic('arrow')}</a>
         </header>
-        <div class="big-num"><b>${c.tersedia}</b><span>unit siap disewa (${pct(c.tersedia / n)})</span></div>
+        <div class="big-num"><b>${c.tersedia}</b><span>/ ${DB.units.length} tersedia</span></div>
         ${CH.stack100([
           { label: 'Siap diambil hari ini', cls: 's1', value: c.dipesan },
           { label: 'Sedang disewa', cls: 's2', value: c.disewa },
@@ -479,7 +473,7 @@
     return `
       <section class="card ov-third">
         <header class="card-head">
-          <div><h2 class="card-title">Kebaya terlaris</h2><p class="card-sub">Paling sering disewa pada periode ini</p></div>
+          <h2 class="card-title">Kebaya terlaris</h2>
           <a class="link" href="#inventaris">Semua ${ic('arrow')}</a>
         </header>
         ${top.length ? `<ol class="rank">${top.map(([id, n], i) => {
@@ -491,7 +485,7 @@
             <div><p class="rank-name">${esc(k.nama)}</p><div class="rank-meta"><span class="meter"><i style="width:${Math.min(100, u * 100).toFixed(1)}%"></i></span><span>utilisasi ${pct(u)}</span></div></div>
             <p class="rank-val">${n}× <small>${rpK(n * k.harga)}</small></p>
           </li>`;
-        }).join('')}</ol>` : emptyNote('Belum ada kebaya yang disewa pada periode ini.')}
+        }).join('')}</ol>` : emptyNote('Belum ada data.')}
       </section>`;
   }
 
@@ -559,7 +553,7 @@
     const onPage = slice.filter((r) => st.pilih.has(r.id)).length;
     bar.innerHTML = `
       <label class="pick-all"><input type="checkbox" id="pesAll" ${slice.length ? '' : 'disabled'}><span>Pilih semua di halaman ini</span></label>
-      <span class="edit-count">${n ? `<b>${num(n)}</b> pesanan dipilih` : 'Ketuk pesanan untuk memilih'}</span>
+      <span class="edit-count">${n ? `<b>${num(n)}</b> pesanan dipilih` : '0 dipilih'}</span>
       <button class="btn btn-danger-solid btn-sm" type="button" id="pesHapus" ${n ? '' : 'disabled'}>${ic('trash')}Hapus permanen</button>`;
     const all = $('#pesAll');
     all.checked = !!slice.length && onPage === slice.length;
@@ -592,7 +586,7 @@
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     st.page = Math.min(st.page, pages);
     const slice = list.slice((st.page - 1) * PAGE, st.page * PAGE);
-    const empty = DB.rentals.length ? 'Tidak ada pesanan yang cocok dengan filter ini.' : 'Belum ada pesanan. Klik “Pesanan baru” untuk mencatat yang pertama.';
+    const empty = DB.rentals.length ? 'Tidak ada hasil.' : 'Belum ada pesanan.';
     const edit = st.edit && DB.canWrite;
     st.pilih.forEach((id) => { if (!DB.rental(id)) st.pilih.delete(id); });
     $('#pesBody').innerHTML = slice.length ? slice.map((r) => rentalRow(r, edit)).join('') : `<tr class="empty-row"><td colspan="6">${empty}</td></tr>`;
@@ -620,7 +614,7 @@
     const to = Math.min(total, page * PAGE);
     const nums = [];
     for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) nums.push(p);
-    return `<span>Menampilkan ${num(from)}–${num(to)} dari ${num(total)}</span>
+    return `<span>${num(from)}–${num(to)} / ${num(total)}</span>
       <div class="pager">
         <button type="button" data-page="${key}:${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Sebelumnya">${ic('chev-l')}</button>
         ${nums.map((p) => `<button type="button" data-page="${key}:${p}" ${p === page ? 'aria-current="page"' : ''}>${p}</button>`).join('')}
@@ -664,10 +658,7 @@
     root.innerHTML = `
       <section class="card cal-find fade-in">
         <form class="cal-find-form" id="calFind">
-          <div>
-            <h2 class="card-title">Cari berdasarkan tanggal</h2>
-            <p class="card-sub">Lihat unit yang kosong pada tanggal tertentu, lalu buat pesanan langsung.</p>
-          </div>
+          <h2 class="card-title">Cari tanggal</h2>
           <div class="cal-find-ctl">
             <label class="cal-date">${ic('cal')}<input type="date" id="calDate" name="tgl" value="${isoOf(cari)}" required aria-label="Tanggal yang dicari"></label>
             <button class="btn btn-dark" type="submit">${ic('search')}Cari</button>
@@ -689,7 +680,7 @@
       </div>
       <section class="card card-flush fade-in">
         <header class="card-head">
-          <div><h2 class="card-title">Jadwal per unit</h2><p class="card-sub">Satu baris = satu koleksi · klik slot kosong untuk membuat pesanan · klik jadwal untuk detail</p></div>
+          <h2 class="card-title">Jadwal per unit</h2>
           <ul class="legend">${['dipesan', 'disewa', 'perawatan', 'terlambat', 'selesai'].map((p) => `<li><i class="key key-bar ${PHASE[p].cls}"></i>${PHASE[p].label}</li>`).join('')}</ul>
         </header>
         <div class="gantt-wrap" id="ganttWrap"></div>
@@ -738,7 +729,7 @@
     box.innerHTML = `
       <div class="cal-hasil">
         <div class="cal-hasil-head">
-          <p class="cal-hasil-date">${fd('long', d)}${dow(d) === 0 ? `<small>butik tutup hari Minggu</small>` : ''}</p>
+          <p class="cal-hasil-date">${fd('long', d)}${dow(d) === 0 ? `<small>Libur</small>` : ''}</p>
           <p class="cal-hasil-total"><b>${num(cnt.tersedia)}</b> dari ${num(units.length)} koleksi tersedia</p>
         </div>
         <ul class="cal-stats">
@@ -749,9 +740,8 @@
         </ul>
         ${kosong.length ? `
           <p class="cal-hasil-label">Koleksi tersedia</p>
-          <div class="cal-items">${kosong.map(chip).join('')}</div>
-          <p class="cal-note">${lewat ? 'Tanggal sudah lewat, hanya untuk melihat riwayat.' : bisaPesan ? 'Ketuk koleksi untuk membuat pesanan dengan tanggal ambil ini.' : ''}</p>`
-        : emptyNote('Tidak ada koleksi yang kosong pada tanggal ini.')}
+          <div class="cal-items">${kosong.map(chip).join('')}</div>`
+        : emptyNote('Tidak ada yang tersedia.')}
       </div>`;
   }
 
@@ -834,34 +824,34 @@
 
     root.innerHTML = `
       <section class="kpi-strip fade-in">
-        ${mini('Total koleksi', DB.units.length, 'pcs · all size')}
-        ${mini('Tersedia hari ini', c.tersedia, 'unit', 'n0')}
-        ${mini('Disewa / siap diambil', c.disewa + c.dipesan, 'unit', 's2')}
-        ${mini('Perawatan', c.perawatan, 'unit', 's3')}
+        ${mini('Total koleksi', DB.units.length)}
+        ${mini('Tersedia hari ini', c.tersedia, '', 'n0')}
+        ${mini('Disewa / siap diambil', c.disewa + c.dipesan, '', 's2')}
+        ${mini('Perawatan', c.perawatan, '', 's3')}
         ${mini('Utilisasi 30 hari', pct(s30.util, 1))}
       </section>
 
       <div class="fade-in">
         <section class="card">
-          <header class="card-head"><div><h2 class="card-title">Rekomendasi stok</h2><p class="card-sub">Berdasarkan utilisasi 30 hari terakhir</p></div></header>
+          <header class="card-head"><h2 class="card-title">Rekomendasi stok</h2></header>
           ${cukup ? [...byUtil.slice(0, 2).map((k) => `
             <div class="insight">
               <span class="alert-ic gold">${ic('up')}</span>
-              <p><b>${esc(k.nama)}</b> terpakai ${pct(util30(k))} dari kapasitas<small>Permintaan tinggi — pertimbangkan menambah koleksi serupa.</small></p>
+              <p><b>${esc(k.nama)}</b><span class="insight-val">${pct(util30(k))}</span></p>
               <button class="btn btn-ghost btn-sm" type="button" data-cal-kebaya="${k.id}">Jadwal</button>
             </div>`),
             ...byUtil.slice(-2).reverse().map((k) => `
             <div class="insight">
               <span class="alert-ic info">${ic('down')}</span>
-              <p><b>${esc(k.nama)}</b> hanya terpakai ${pct(util30(k))}<small>Jarang disewa — coba tampilkan di Colour Stories website atau beri promo bulan ini.</small></p>
+              <p><b>${esc(k.nama)}</b><span class="insight-val">${pct(util30(k))}</span></p>
               <button class="btn btn-ghost btn-sm" type="button" data-cal-kebaya="${k.id}">Jadwal</button>
-            </div>`)].join('') : emptyNote(`Rekomendasi muncul setelah ada minimal 10 pesanan dalam 30 hari terakhir (sekarang ${s30.n}).`)}
+            </div>`)].join('') : emptyNote('Belum cukup data.')}
         </section>
       </div>
 
       <div class="toolbar fade-in">
         <div class="toolbar-right">
-          <label class="search-field">${ic('search')}<input class="input input-search" type="search" id="invQ" placeholder="Cari nama atau kode…" value="${esc(st.q)}" aria-label="Cari kebaya"></label>
+          <label class="search-field">${ic('search')}<input class="input input-search" type="search" id="invQ" placeholder="Cari…" value="${esc(st.q)}" aria-label="Cari kebaya"></label>
           <label class="select"><select id="invWarna" aria-label="Filter warna"><option value="">Semua warna</option>${WARNA.map((w) => `<option value="${w.id}" ${st.warna === w.id ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>
           <label class="select"><select id="invStatus" aria-label="Filter status koleksi">${[['aktif', 'Koleksi aktif'], ['arsip', 'Diarsipkan'], ['semua', 'Semua koleksi']].map(([v, l]) => `<option value="${v}" ${st.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <button class="btn btn-dark" type="button" data-koleksi="" data-write>${ic('plus')}Tambah koleksi</button>
@@ -903,7 +893,7 @@
             </div>
           </div>
         </article>`;
-      }).join('') || emptyNote(st.status === 'arsip' ? 'Belum ada koleksi yang diarsipkan.' : 'Tidak ada kebaya yang cocok.');
+      }).join('') || emptyNote(st.status === 'arsip' ? 'Kosong' : 'Tidak ada hasil.');
     };
     $('#invQ').addEventListener('input', (e) => { st.q = e.target.value; drawGrid(); });
     $('#invWarna').addEventListener('change', (e) => { st.warna = e.target.value; drawGrid(); });
@@ -934,7 +924,7 @@
       const lane = LANES.find((l) => l.id === (r.perawatan || 'antre'));
       return `<article class="job">
         ${r.item.map((x) => `<div class="job-top">${thumb(K(x.kebaya), 'thumb-sm')}<span><b>${esc(K(x.kebaya).nama)}</b><small>${x.kebaya}</small></span></div>`).join('')}
-        <div class="job-meta"><span>${r.id}</span>·<span>${esc(cust(r).nama)}</span>·<span>kembali ${rel(r.tglDikembalikan)}</span></div>
+        <div class="job-meta"><span>${r.id} · ${esc(cust(r).nama)}</span><span>kembali ${rel(r.tglDikembalikan)}</span></div>
         ${r.denda ? `<p class="job-note">Terlambat ${Math.round(r.denda / (DB.DENDA || 1))} hari · denda ${rp(r.denda)}</p>` : ''}
         <div class="job-actions" data-write>
           <button class="btn btn-soft btn-sm" type="button" data-care="${r.id}">${lane.btn} ${ic('arrow')}</button>
@@ -945,19 +935,18 @@
     const repairCard = (p) => `<article class="job">
         <div class="job-top">${thumb(K(p.kebaya), 'thumb-sm')}<span><b>${esc(K(p.kebaya).nama)}</b><small>${p.kebaya}${p.pesanan ? ' · dari ' + esc(p.pesanan) : ''}</small></span></div>
         <p class="job-note">${esc(p.masalah)}</p>
-        <div class="job-meta"><span>Sejak ${fd('d', p.sejak)}</span>·<span>estimasi ${fd('d', p.estimasi)}</span>${p.biaya ? `·<span>${rpK(p.biaya)}</span>` : ''}</div>
+        <div class="job-meta"><span>Sejak ${fd('d', p.sejak)} · estimasi ${fd('d', p.estimasi)}${p.biaya ? ` · ${rpK(p.biaya)}` : ''}</span></div>
         <button class="btn btn-soft btn-sm btn-block" type="button" data-repair="${p.id}" data-write>Selesai perbaikan ${ic('check')}</button>
       </article>`;
 
     root.innerHTML = `
       <section class="kpi-strip fade-in">
-        ${mini('Unit dalam perawatan', unitCount, 'unit')}
-        ${mini('Kembali terlambat', late.length, 'pesanan')}
-        ${mini('Perbaikan aktif', repairs.length, 'tiket')}
-        ${mini('Biaya laundry & perbaikan', rpK(biayaBulan), fd('monY', T).split(' ')[0].toLowerCase() + ' ini')}
+        ${mini('Unit dalam perawatan', unitCount)}
+        ${mini('Kembali terlambat', late.length)}
+        ${mini('Perbaikan aktif', repairs.length)}
+        ${mini('Biaya laundry & perbaikan', rpK(biayaBulan))}
       </section>
       <div class="toolbar fade-in">
-        <p class="filters-note">Alur: kebaya kembali → antre laundry → dry clean → cek kualitas (payet, kait, noda) → siap disewa. Jadwal ${DB.LAUNDRY} hari setelah pengembalian otomatis dikunci di kalender.</p>
         <button class="btn btn-ghost" type="button" data-new-repair data-write>${ic('plus')}Catat kerusakan</button>
       </div>
       <div class="kanban fade-in">
@@ -996,11 +985,11 @@
       </section>
       <div class="grid g-2 fade-in">
         <section class="card">
-          <header class="card-head"><div><h2 class="card-title">Asal kampus (wisuda)</h2><p class="card-sub">12 bulan terakhir · target promo & kerja sama</p></div></header>
-          ${kampusRows.length ? CH.hbars(kampusRows, { fmt: num, cls: 's1' }) : emptyNote('Isi kolom kampus saat mencatat pesanan wisuda agar grafik ini terisi.')}
+          <header class="card-head"><h2 class="card-title">Asal kampus (wisuda)</h2></header>
+          ${kampusRows.length ? CH.hbars(kampusRows, { fmt: num, cls: 's1' }) : emptyNote('Belum ada data.')}
         </section>
         <section class="card">
-          <header class="card-head"><div><h2 class="card-title">Segmen pelanggan</h2><p class="card-sub">Berdasarkan jumlah sewa</p></div></header>
+          <header class="card-head"><h2 class="card-title">Segmen pelanggan</h2></header>
           ${aktif.length ? CH.stack100([
             { label: 'Loyal (3× atau lebih)', cls: 's1', value: seg.loyal },
             { label: 'Kembali (2×)', cls: 's2', value: seg.kembali },
@@ -1010,7 +999,7 @@
       </div>
       <div class="toolbar fade-in">
         <div class="seg" role="tablist" aria-label="Segmen" id="plTabs"></div>
-        <div class="toolbar-right"><label class="search-field">${ic('search')}<input class="input input-search" type="search" id="plQ" placeholder="Nama, no. WA, kampus…" value="${esc(st.q)}" aria-label="Cari pelanggan"></label></div>
+        <div class="toolbar-right"><label class="search-field">${ic('search')}<input class="input input-search" type="search" id="plQ" placeholder="Cari…" value="${esc(st.q)}" aria-label="Cari pelanggan"></label></div>
       </div>
       <section class="card card-flush fade-in">
         <div class="table-wrap">
@@ -1036,7 +1025,7 @@
         const fav = Object.entries(a.acara).sort((x, y) => y[1] - x[1])[0][0];
         const sg = SEGMEN[segmenOf(a)];
         return `<tr data-cust="${c.id}" tabindex="0">
-          <td><span class="person"><span class="avatar">${esc(initials(c.nama))}</span><span><span class="strong">${esc(c.nama)}</span><small>${esc(telpTampil(c))}</small></span></span></td>
+          <td><span class="person"><span class="avatar" translate="no">${esc(initials(c.nama))}</span><span><span class="strong">${esc(c.nama)}</span><small>${esc(telpTampil(c))}</small></span></span></td>
           <td>${esc(c.asal)}</td>
           <td class="r">${a.n}×</td>
           <td class="r">${rp(a.total)}</td>
@@ -1094,7 +1083,7 @@
 
       <section class="card fade-in">
         <header class="card-head">
-          <div><h2 class="card-title">Pendapatan vs pengeluaran</h2><p class="card-sub">Per bulan · pendapatan dicatat saat kebaya diambil</p></div>
+          <h2 class="card-title">Pendapatan vs pengeluaran</h2>
           <div class="card-tools">${CH.legend([{ label: 'Pendapatan', cls: 's1' }, { label: 'Pengeluaran', cls: 's2' }])}${toggleBtn('fin')}</div>
         </header>
         <div class="chart" id="finChart" style="min-height:280px"></div>
@@ -1103,54 +1092,53 @@
         </div>
       </section>
 
-      <div class="grid g-main-r fade-in">
-        <div class="stack">
-          <section class="card">
-            <header class="card-head"><div><h2 class="card-title">Pengeluaran per kategori</h2><p class="card-sub">12 bulan terakhir</p></div></header>
-            ${katRows.length ? CH.hbars(katRows, { fmt: rpK, cls: 's2' }) : emptyNote('Belum ada pengeluaran tercatat.')}
-          </section>
-          <section class="card card-flush">
-            <header class="card-head"><div><h2 class="card-title">Tagihan belum lunas</h2><p class="card-sub">Klik untuk mencatat pembayaran</p></div></header>
-            <div class="table-wrap"><table class="tbl tbl-compact">
-              <thead><tr><th>Pesanan</th><th class="r">Sisa</th></tr></thead>
-              <tbody>${tagihan.slice(0, 8).map((r) => `<tr data-open="${r.id}" tabindex="0">
-                <td><span class="id">${r.id}</span><small>${esc(cust(r).nama)}</small></td>
-                <td class="r"><span class="strong">${rp(DB.sisa(r))}</span><small>${DB.status(r) === 'booking' || DB.status(r) === 'fitting' ? 'diambil ' + rel(r.tglAmbil) : STATUS[DB.status(r)].label.toLowerCase()}</small></td>
-              </tr>`).join('') || '<tr class="empty-row"><td colspan="2">Semua tagihan sudah lunas.</td></tr>'}</tbody>
-            </table></div>
-            ${tagihan.length > 8 ? `<footer class="tbl-foot"><span>+${tagihan.length - 8} tagihan lain</span></footer>` : ''}
-          </section>
-        </div>
-        <div class="stack">
-          <section class="card card-flush">
-            <header class="card-head">
-              <div><h2 class="card-title">Pengeluaran terbaru</h2><p class="card-sub">Sewa tempat, gaji, laundry, perbaikan, dan lainnya</p></div>
-              <button class="btn btn-dark btn-sm" type="button" data-new-biaya data-write>${ic('plus')}Catat pengeluaran</button>
-            </header>
-            <div class="table-wrap"><table class="tbl tbl-compact">
-              <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Jumlah</th><th></th></tr></thead>
-              <tbody>${biayaTerbaru.map((x) => `<tr>
-                <td class="nowrap">${fd('d', x.tgl)}</td>
-                <td><span class="strong">${esc(x.ket || x.kategori)}</span><small>${esc(x.kategori)}</small></td>
-                <td class="r">${rp(x.jumlah)}</td>
-                <td class="r"><button class="icon-btn icon-btn-del" type="button" data-del-biaya="${x.id}" data-write aria-label="Hapus pengeluaran" title="Hapus">${ic('close')}</button></td>
-              </tr>`).join('') || '<tr class="empty-row"><td colspan="4">Belum ada pengeluaran tercatat.</td></tr>'}</tbody>
-            </table></div>
-          </section>
-          <section class="card card-flush">
-            <header class="card-head"><div><h2 class="card-title">Arus kas 30 hari</h2><p class="card-sub">Masuk ${rp(masuk30)} · keluar ${rp(keluar30)}</p></div></header>
-            <div class="table-wrap"><table class="tbl tbl-compact">
-              <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Masuk</th><th class="r">Keluar</th></tr></thead>
-              <tbody>${kas.slice(0, 14).map((x) => `<tr ${x.id ? `data-open="${x.id}" tabindex="0"` : ''}>
-                <td class="nowrap">${fd('d', x.tgl)}</td>
-                <td><span class="strong">${esc(x.ket)}</span><small>${esc(x.sub)}</small></td>
-                <td class="r">${x.masuk ? `<span class="in">+${rp(x.masuk)}</span>` : ''}</td>
-                <td class="r">${x.keluar ? `−${rp(x.keluar)}` : ''}</td>
-              </tr>`).join('') || '<tr class="empty-row"><td colspan="4">Belum ada transaksi 30 hari terakhir.</td></tr>'}</tbody>
-            </table></div>
-          </section>
-        </div>
-      </div>`;
+      <div class="grid g-2 fade-in">
+        <section class="card">
+          <header class="card-head"><h2 class="card-title">Pengeluaran per kategori</h2></header>
+          ${katRows.length ? CH.hbars(katRows, { fmt: rpK, cls: 's2' }) : emptyNote('Belum ada data.')}
+        </section>
+        <section class="card card-flush">
+          <header class="card-head"><h2 class="card-title">Tagihan belum lunas</h2></header>
+          <div class="table-wrap"><table class="tbl tbl-compact">
+            <thead><tr><th>Pesanan</th><th class="r">Sisa</th></tr></thead>
+            <tbody>${tagihan.slice(0, 5).map((r) => `<tr data-open="${r.id}" tabindex="0">
+              <td><span class="id">${r.id}</span><small>${esc(cust(r).nama)}</small></td>
+              <td class="r"><span class="strong">${rp(DB.sisa(r))}</span><small>${DB.status(r) === 'booking' || DB.status(r) === 'fitting' ? 'diambil ' + rel(r.tglAmbil) : STATUS[DB.status(r)].label.toLowerCase()}</small></td>
+            </tr>`).join('') || '<tr class="empty-row"><td colspan="2">Semua tagihan sudah lunas.</td></tr>'}</tbody>
+          </table></div>
+          ${tagihan.length > 5 ? `<footer class="tbl-foot"><span>+${tagihan.length - 5} tagihan lain</span></footer>` : ''}
+        </section>
+      </div>
+      <div class="grid g-2 fade-in">
+        <section class="card card-flush">
+          <header class="card-head">
+            <h2 class="card-title">Pengeluaran terbaru</h2>
+            <button class="btn btn-dark btn-sm" type="button" data-new-biaya data-write>${ic('plus')}Catat pengeluaran</button>
+          </header>
+          <div class="table-wrap"><table class="tbl tbl-compact">
+            <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Jumlah</th><th></th></tr></thead>
+            <tbody>${biayaTerbaru.map((x) => `<tr>
+              <td class="nowrap">${fd('d', x.tgl)}</td>
+              <td><span class="strong">${esc(x.ket || x.kategori)}</span><small>${esc(x.kategori)}</small></td>
+              <td class="r">${rp(x.jumlah)}</td>
+              <td class="r"><button class="icon-btn icon-btn-del" type="button" data-del-biaya="${x.id}" data-write aria-label="Hapus pengeluaran" title="Hapus">${ic('close')}</button></td>
+            </tr>`).join('') || '<tr class="empty-row"><td colspan="4">Belum ada pengeluaran tercatat.</td></tr>'}</tbody>
+          </table></div>
+        </section>
+        <section class="card card-flush">
+          <header class="card-head"><div><h2 class="card-title">Arus kas 30 hari</h2><p class="card-sub">Masuk ${rp(masuk30)} · keluar ${rp(keluar30)}</p></div></header>
+          <div class="table-wrap"><table class="tbl tbl-compact">
+            <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Masuk</th><th class="r">Keluar</th></tr></thead>
+            <tbody>${kas.slice(0, 10).map((x) => `<tr ${x.id ? `data-open="${x.id}" tabindex="0"` : ''}>
+              <td class="nowrap">${fd('d', x.tgl)}</td>
+              <td><span class="strong">${esc(x.ket)}</span><small>${esc(x.sub)}</small></td>
+              <td class="r">${x.masuk ? `<span class="in">+${rp(x.masuk)}</span>` : ''}</td>
+              <td class="r">${x.keluar ? `−${rp(x.keluar)}` : ''}</td>
+            </tr>`).join('') || '<tr class="empty-row"><td colspan="4">Belum ada transaksi 30 hari terakhir.</td></tr>'}</tbody>
+          </table></div>
+        </section>
+      </div>
+      `;
 
     CH.columns($('#finChart'), {
       buckets: bs.map((bk, i) => ({ label: bk.label, full: bk.full, values: [inc[i], exp[i]] })),
@@ -1168,44 +1156,48 @@
      ====================================================================== */
   function vPengaturan(root) {
     const A = DB.aturan;
-    const modeTeks = {
-      online: 'Data tersimpan di database bersama Artifact ini dan langsung terlihat oleh semua admin.',
-      lokal: 'Mode lokal: data hanya tersimpan di browser ini. Pakai link Artifact untuk berbagi dengan admin lain.',
-      offline: 'Database tidak tersedia di tampilan ini. Buka link lewat akun Claude yang diundang sebagai Editor.',
-      memuat: 'Menghubungkan database…',
-      demo: 'Mode demo: dashboard memakai data contoh. Semua perubahan hanya tersimpan sementara di browser ini dan hilang saat keluar demo. Database asli tidak berubah.',
-    }[DB.mode];
     root.innerHTML = `
-      <div class="grid g-2 fade-in">
+      <div class="grid g-2 g-top fade-in">
         <section class="card">
-          <header class="card-head"><div><h2 class="card-title">Aturan sewa</h2><p class="card-sub">Dipakai untuk pesanan baru, denda, dan jadwal laundry</p></div></header>
+          <header class="card-head"><h2 class="card-title">Aturan sewa</h2></header>
           <form id="aturanForm" class="fields" novalidate>
             <label class="field"><span>DP minimal (% dari harga)</span><input type="number" id="atDp" name="dpPersen" min="0" max="100" step="5" value="${A.dpPersen}" required></label>
             <label class="field"><span>Denda keterlambatan per hari (Rp)</span><input type="number" id="atDenda" name="denda" min="0" step="5000" value="${A.denda}" required></label>
             <label class="field"><span>Uang jaminan (Rp)</span><input type="number" id="atJaminan" name="jaminanUang" min="0" step="10000" value="${A.jaminanUang}" required></label>
             <label class="field"><span>Lama laundry setelah kembali (hari)</span><input type="number" id="atLaundry" name="laundry" min="0" max="7" step="1" value="${A.laundry}" required></label>
-            <p class="field-note span-2">Masa sewa ${CFG.durasiSewa}: kebaya diambil sehari sebelum acara dan kembali sehari sesudahnya. Butik tutup hari Minggu, jadi pengambilan maju ke Sabtu dan pengembalian mundur ke Senin.</p>
             <div class="span-2"><button class="btn btn-dark" type="submit" data-write>${ic('check')}Simpan aturan</button></div>
           </form>
         </section>
         <div class="stack">
           <section class="card">
-            <header class="card-head"><div><h2 class="card-title">Akses & penyimpanan</h2><p class="card-sub" id="meLine">&nbsp;</p></div></header>
-            <p class="prose">${modeTeks}</p>
-            ${DB.mode === 'online' ? `<p class="prose">Admin yang diundang lewat email sebagai <b>Editor</b> bisa melihat dan mengubah semua data, sama persis dengan pemilik. Syaratnya, "Anyone with the link" di menu Share dimatikan: selama link publik aktif, akun dari luar organisasi Anda, termasuk Editor undangan email, hanya bisa melihat.</p>` : ''}
+            <header class="card-head"><div><h2 class="card-title">Akun saya</h2><p class="card-sub" id="meLine">&nbsp;</p></div></header>
+            <form id="pwForm" class="fields" novalidate>
+              <label class="field span-2"><span>Kata sandi saat ini</span><input name="current" type="password" autocomplete="current-password" required></label>
+              <label class="field span-2"><span>Kata sandi baru</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+              <div class="span-2 btn-row"><button class="btn btn-dark" type="submit">${ic('check')}Ganti kata sandi</button><button class="btn btn-ghost" type="button" id="logoutBtn2">Logout</button></div>
+            </form>
           </section>
+          ${DB.user && DB.user.role === 'owner' ? `<section class="card" id="usersCard">
+            <header class="card-head"><h2 class="card-title">Pengguna</h2></header>
+            <ul class="user-list" id="userList"></ul>
+            <form id="userForm" class="fields" novalidate>
+              <label class="field"><span>Email</span><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+              <label class="field"><span>Kata sandi</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+              <label class="field"><span>Peran</span><select name="role"><option value="editor">Editor</option><option value="viewer">Hanya lihat</option></select></label>
+              <div class="span-2"><button class="btn btn-dark" type="submit">${ic('plus')}Tambah pengguna</button></div>
+            </form>
+          </section>` : ''}
           <section class="card">
-            <header class="card-head"><div><h2 class="card-title">Cadangan data</h2><p class="card-sub">Unduh salinan minimal sebulan sekali</p></div></header>
+            <header class="card-head"><h2 class="card-title">Cadangan data</h2></header>
             <div class="btn-row">
               <button class="btn btn-ghost" type="button" data-backup="csv">${ic('download')}Pesanan (CSV)</button>
               <button class="btn btn-ghost" type="button" data-backup="json">${ic('download')}Semua data (JSON)</button>
             </div>
-            <p class="field-note">${num(DB.rentals.length)} pesanan · ${num(DB.customers.length)} pelanggan · ${num(DB.biaya.length)} pengeluaran tersimpan.</p>
+            <p class="field-note">${num(DB.rentals.length)} pesanan · ${num(DB.customers.length)} pelanggan · ${num(DB.biaya.length)} pengeluaran</p>
           </section>
           <section class="card">
             <header class="card-head"><div><h2 class="card-title">Katalog kebaya</h2><p class="card-sub">${DB.katalog.filter((k) => k.aktif !== false).length} model aktif · ${DB.katalog.filter((k) => k.aktif === false).length} diarsipkan</p></div><a class="link" href="#inventaris">Inventaris ${ic('arrow')}</a></header>
-            <p class="prose">Tambah model, ubah harga, stok, atau arsipkan koleksi lewat tombol Tambah koleksi dan Edit di Inventaris. Perubahan belum otomatis tampil di website publik. Unduh katalog di bawah, atau minta Claude menyalinnya ke katalog website.</p>
-            <div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost" type="button" data-backup="katalog">${ic('download')}Katalog (JSON)</button></div>
+            <div class="btn-row"><button class="btn btn-ghost" type="button" data-backup="katalog">${ic('download')}Katalog (JSON)</button></div>
           </section>
         </div>
       </div>`;
@@ -1213,7 +1205,55 @@
     DB.me().then((me) => {
       const el = $('#meLine');
       if (!el) return;
-      el.textContent = me ? `Masuk sebagai ${me.name || 'admin'} · ${me.isOwner ? 'pemilik' : me.canEdit ? 'editor' : 'hanya lihat'}` : DB.mode === 'lokal' ? 'Mode lokal' : ' ';
+      el.textContent = me ? `${me.name || 'admin'} · ${me.isOwner ? 'pemilik' : me.canEdit ? 'editor' : 'hanya lihat'}` : ' ';
+    });
+
+    $('#logoutBtn2').addEventListener('click', () => DB.logout());
+    $('#pwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.currentTarget;
+      const ok = await run(e.submitter || f.querySelector('[type=submit]'), () => DB.changePassword(f.current.value, f.password.value), 'Kata sandi diganti');
+      if (ok) f.reset();
+    });
+
+    const ROLE_LABEL = { owner: 'Pemilik', editor: 'Editor', viewer: 'Hanya lihat' };
+    async function drawUsers() {
+      const ul = $('#userList');
+      if (!ul) return;
+      let list = [];
+      try { list = await DB.users(); } catch (e) { toast((e && e.message) || 'Gagal memuat pengguna', 'err'); }
+      ul.innerHTML = list.map((u) => `<li data-uid-row="${esc(u.id)}">
+        <span class="u-name"><b>${esc(u.email)}</b></span>
+        ${u.role === 'owner' ? `<span class="pill pill-gold"><i></i>${ROLE_LABEL.owner}</span>`
+          : `<select data-user-role aria-label="Peran"><option value="editor" ${u.role === 'editor' ? 'selected' : ''}>Editor</option><option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Hanya lihat</option></select>
+             <button class="btn btn-ghost btn-sm" type="button" data-user-reset>Reset sandi</button>
+             <button class="icon-btn icon-btn-del" type="button" data-user-del aria-label="Hapus pengguna" title="Hapus">${ic('close')}</button>`}
+      </li>`).join('');
+    }
+    drawUsers();
+    $('#userForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.currentTarget;
+      const ok = await run(e.submitter || f.querySelector('[type=submit]'), () => DB.addUser({ email: f.email.value, password: f.password.value, role: f.role.value }), 'Pengguna ditambahkan');
+      if (ok) { f.reset(); drawUsers(); }
+    });
+    $('#userList')?.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-user-role]');
+      if (!sel) return;
+      run(sel, () => DB.editUser(sel.closest('li').dataset.uidRow, { role: sel.value }), 'Peran diubah');
+    });
+    $('#userList')?.addEventListener('click', async (e) => {
+      const li = e.target.closest('li');
+      const del = e.target.closest('[data-user-del]');
+      const rst = e.target.closest('[data-user-reset]');
+      if (del) {
+        if (!armed(del, 'Hapus?')) return;
+        await run(del, () => DB.removeUser(li.dataset.uidRow), 'Pengguna dihapus');
+        drawUsers();
+      } else if (rst) {
+        const pw = prompt('Kata sandi baru untuk pengguna ini (minimal 8 karakter):');
+        if (pw) run(rst, () => DB.editUser(li.dataset.uidRow, { password: pw }), 'Kata sandi direset');
+      }
     });
 
     $('#aturanForm').addEventListener('submit', (e) => {
@@ -1249,8 +1289,8 @@
       { label: 'Dipesan', sub: `via ${KANAL_LABEL[r.kanal] || '—'}`, day: r.tglPesan, done: true },
       { label: 'Fitting', sub: r.tglFitting != null ? `pukul ${jamTeks(r.jamFitting)}` : 'belum dijadwalkan', day: r.tglFitting, done: after(['fitting', 'diambil', 'terlambat', 'kembali', 'selesai']) },
       { label: 'Kebaya diambil', sub: `pukul ${jamTeks(r.jamAmbil)} · jaminan ${r.jaminan === 'Uang' ? rp(r.jaminanUang) : r.jaminan}`, day: r.tglAmbil, done: after(['diambil', 'terlambat', 'kembali', 'selesai']) },
-      { label: 'Dikembalikan', sub: r.tglDikembalikan != null ? (r.denda ? `terlambat · denda ${rp(r.denda)}` : 'tepat waktu') : 'paling lambat pukul 18.00', day: r.tglDikembalikan ?? r.tglKembali, done: after(['kembali', 'selesai']), late: st === 'terlambat' },
-      { label: 'Selesai & siap disewa', sub: 'laundry & cek kualitas', day: null, done: st === 'selesai' },
+      { label: 'Dikembalikan', sub: r.tglDikembalikan != null ? (r.denda ? `terlambat · denda ${rp(r.denda)}` : 'tepat waktu') : 's.d. 18.00', day: r.tglDikembalikan ?? r.tglKembali, done: after(['kembali', 'selesai']), late: st === 'terlambat' },
+      { label: 'Selesai & siap disewa', sub: '', day: null, done: st === 'selesai' },
     ];
     const cur = st === 'batal' ? -1 : steps.findIndex((s) => !s.done);
 
@@ -1265,7 +1305,6 @@
     $('#drawerBody').innerHTML = `
       <header class="d-head">
         <div>
-          <p class="eyebrow">Pesanan sewa</p>
           <h2 id="drawerTitle">${r.id}</h2>
           ${pill(st)}
         </div>
@@ -1274,7 +1313,7 @@
       <div class="d-body">
         <section class="d-sec">
           <div class="d-person">
-            <span class="avatar avatar-lg">${esc(initials(c.nama))}</span>
+            <span class="avatar avatar-lg" translate="no">${esc(initials(c.nama))}</span>
             <div><b>${esc(c.nama)}</b><small>${esc(c.asal)}</small><small>${esc(telpTampil(c))}</small></div>
             ${DB.customer(r.pelanggan) ? `<button class="btn btn-ghost btn-sm" type="button" data-cust="${r.pelanggan}">Profil</button>` : ''}
           </div>
@@ -1285,7 +1324,7 @@
         </section>
         <section class="d-sec">
           <h3>Alur sewa</h3>
-          ${st === 'batal' ? '<p class="d-note">Pesanan ini dibatalkan. Unit kebaya sudah dilepas dari kalender.</p>' : `<ol class="steps">${steps.map((s, i) => `
+          ${st === 'batal' ? '<p class="d-note">Dibatalkan</p>' : `<ol class="steps">${steps.map((s, i) => `
             <li class="step ${s.done ? 'done' : ''} ${i === cur ? 'current' : ''} ${s.late ? 'late' : ''}">
               <span class="step-dot">${s.done ? ic('check') : s.late ? ic('alert') : ''}</span>
               <span><b>${s.label}</b><small>${s.late ? `terlambat ${telat} hari dari jadwal` : esc(s.sub)}</small></span>
@@ -1420,7 +1459,6 @@
     $('#drawerBody').innerHTML = `
       <header class="d-head">
         <div>
-          <p class="eyebrow">Pelanggan</p>
           <h2 id="drawerTitle">${esc(c.nama)}</h2>
           <span class="pill pill-${sg.cls}"><i></i>${sg.label}</span>
         </div>
@@ -1866,7 +1904,7 @@
               <label class="btn btn-dark btn-sm upload-btn">${ic('upload')}<span id="kFotoLabel">${DB.fotoOf(k.id) && !baru ? 'Ganti foto' : 'Unggah foto'}</span><input type="file" id="kFoto" accept="image/*"></label>
               <button class="btn btn-ghost btn-sm" type="button" id="kFotoHapus" ${DB.fotoOf(k.id) && !baru ? '' : 'hidden'}>Hapus foto</button>
             </div>
-            <p class="field-note" id="kFotoNote">Pilih foto dari galeri atau kamera, atau seret gambar ke sini. Foto dikecilkan otomatis (potret 3:4 paling pas). Tanpa foto, kartu memakai ilustrasi otomatis.</p>
+            <p class="field-note" id="kFotoNote"></p>
           </div>
         </aside>
         <div class="kol-main">
@@ -1878,7 +1916,7 @@
               <label class="field span-2"><span>Nama koleksi</span><input id="kNama" name="nama" value="${esc(k.nama)}" autocomplete="off" placeholder="mis. Rose Gold Glam" required></label>
               <label class="field"><span>Warna</span><input id="kWarna" name="warna" value="${esc(k.warna || '')}" autocomplete="off" placeholder="mis. Rose Gold"></label>
               <label class="field"><span>Keluarga warna</span><select id="kKeluarga" name="keluarga">${opt(WARNA.map((w) => [w.id, w.label]), k.keluarga)}</select></label>
-              <label class="field"><span>Label <em>(opsional)</em></span><input id="kLabel" name="label" value="${esc(k.label || '')}" autocomplete="off" placeholder="Best Seller, New, Premium…"></label>
+              <label class="field"><span>Label</span><input id="kLabel" name="label" value="${esc(k.label || '')}" autocomplete="off" placeholder="Best Seller, New, Premium…"></label>
               <label class="field"><span>Nuansa (Style Finder)</span><select id="kVibe" name="vibe">${opt(Object.entries(ETHANIA.VIBE), k.vibe || 'netral')}</select></label>
             </div>
           </fieldset>
@@ -1889,13 +1927,12 @@
           <fieldset>
             <legend>Paket</legend>
             <div class="fields">
-              <label class="field span-2"><span>Termasuk dalam paket <em>(pisahkan dengan koma)</em></span><input id="kTermasuk" name="termasuk" value="${esc((k.termasuk || []).join(', '))}" autocomplete="off" placeholder="Kebaya, Rok lilit batik"></label>
+              <label class="field span-2"><span>Termasuk dalam paket</span><input id="kTermasuk" name="termasuk" value="${esc((k.termasuk || []).join(', '))}" autocomplete="off" placeholder="Kebaya, Rok lilit batik"></label>
             </div>
           </fieldset>
           ${baru ? '' : `<fieldset>
             <legend>Status</legend>
-            <div class="radio-row">${chk('aktif', '1', k.aktif !== false, 'Aktif — bisa dipesan & tampil di kalender')}</div>
-            <p class="field-note">Arsipkan model yang tidak lagi disewakan. Riwayat pesanannya tetap tersimpan.</p>
+            <div class="radio-row">${chk('aktif', '1', k.aktif !== false, 'Aktif')}</div>
           </fieldset>`}
         </div>
       </div>`,
@@ -1999,7 +2036,6 @@
         <label class="field span-2"><span>Kerusakan</span><input id="rMasalah" name="masalah" autocomplete="off" placeholder="mis. Payet lepas di lengan kiri" required></label>
         <label class="field"><span>Perkiraan selesai</span><input type="date" id="rEst" name="estimasi" value="${isoOf(T + 2)}" min="${isoOf(T)}" required></label>
         <label class="field"><span>Perkiraan biaya (Rp)</span><input type="number" id="rBiaya" name="biaya" min="0" step="5000" value="0"></label>
-        <p class="field-note span-2">Unit dikunci di kalender sampai perbaikan ditandai selesai. Biaya otomatis masuk pengeluaran saat selesai.</p>
       </div>`,
       onSubmit(f) {
         const masalah = f.masalah.value.trim();
@@ -2030,7 +2066,6 @@
   function render() {
     const v = VIEWS[current];
     $('#pageTitle').textContent = v.title;
-    $('#crumb').textContent = v.eyebrow;
     document.title = `${v.title} — Ethania ERP`;
     $$('.side-nav a').forEach((a) => {
       if (a.dataset.route === current) a.setAttribute('aria-current', 'page');
@@ -2111,81 +2146,82 @@
       ? ['wait', 'Memuat data…', 'Menghubungkan database']
       : m === 'online'
         ? DB.canWrite ? ['ok', 'Tersimpan online', 'Data tersimpan di database bersama dan langsung terlihat oleh semua admin.'] : ['ro', 'Hanya lihat', 'Akun ini belum bisa mengubah data.']
-        : m === 'demo' ? ['demo', 'Mode demo', 'Data contoh. Perubahan tidak tersimpan ke database.']
-        : m === 'lokal' ? ['local', 'Mode lokal', 'Data hanya tersimpan di browser ini.'] : ['off', 'Tidak terhubung', 'Database tidak tersedia di tampilan ini.'];
+        : ['off', 'Tidak terhubung', 'Tidak bisa menjangkau server.'];
     const chip = $('#syncChip');
     chip.className = 'sync-chip ' + cls;
     chip.textContent = txt;
     chip.title = title;
     document.body.classList.toggle('readonly', !DB.canWrite);
 
-    const demo = m === 'demo';
-    const dBtn = $('#demoBtn');
-    dBtn.hidden = !DB.demoTersedia;
-    dBtn.setAttribute('aria-pressed', String(demo));
-    $('#demoLabel').textContent = demo ? 'Keluar demo' : 'Demo';
     const note = $('#notice');
-    note.classList.toggle('demo', demo);
-    $('#noticeAct').hidden = !demo;
-    const msg = demo
-      ? 'Mode demo: Anda melihat data contoh. Perubahan tidak tersimpan ke database.'
-      : m === 'offline'
-      ? 'Database tidak tersedia di tampilan ini. Buka link ini lewat akun Claude yang diundang sebagai Editor untuk melihat dan mencatat data.'
-      : m === 'online' && !DB.canWrite
-        ? 'Akun Anda saat ini hanya bisa melihat data. Kalau Anda diundang sebagai Editor, minta pemilik mematikan "Anyone with the link" di menu Share, lalu muat ulang halaman. Selama link publik aktif, Editor dari luar organisasi hanya bisa melihat.'
-        : DB.error;
+    const msg = m === 'offline' ? 'Tidak terhubung' : m === 'online' && !DB.canWrite ? 'Hanya lihat' : DB.error;
     note.hidden = !msg;
     $('#noticeText').textContent = msg || '';
     applyGate();
   }
 
-  /* ---------- layar masuk: pengunjung tanpa akses tidak melihat dashboard kosong ---------- */
+  /* ---------- layar masuk: tanpa login tidak ada dashboard ---------- */
   let gateShown = '';
-  function gateState() {
-    if (!IN_CLAUDE) return '';                           // versi lokal selalu terbuka
-    if (DB.mode === 'memuat') return 'memuat';
-    if (DB.mode === 'offline') return DB.hasUser ? 'akses' : 'masuk';
-    return '';
-  }
-
   function applyGate() {
-    const st = gateState();
+    const st = DB.auth === 'ok' ? '' : DB.auth;
     document.body.classList.toggle('gated', !!st);
     $('#gate').hidden = !st;
     if (st === gateShown) return;
     gateShown = st;
-    if (!st) return;
+    if (!st) { fillUser(); return; }
     [drawer, modal, miniModal].forEach(closeDialog);
     const body = $('#gateBody');
     if (st === 'memuat') {
-      body.innerHTML = `<span class="gate-spin" aria-hidden="true"></span><p class="gate-text">Menghubungkan ke database butik…</p>`;
+      body.innerHTML = `<span class="gate-spin" aria-hidden="true"></span>`;
       return;
     }
-    const masuk = st === 'masuk';
-    body.innerHTML = `
-      <h1 class="gate-title">${masuk ? 'Masuk untuk membuka dashboard' : 'Akun ini belum punya akses'}</h1>
-      <p class="gate-text" id="gateText">${masuk
-        ? 'Data pesanan, pelanggan, dan keuangan butik hanya bisa dibuka oleh admin yang diundang.'
-        : 'Akun Claude Anda sudah masuk, tetapi belum diundang untuk mengelola dashboard ini.'}</p>
-      <ol class="gate-steps">
-        ${masuk
-          ? `<li><b>Masuk ke akun Claude</b><span>Gunakan tombol <em>Sign in</em> dari claude.ai di halaman ini, dengan akun pemilik atau akun admin yang diundang.</span></li>
-             <li><b>Belum diundang?</b><span>Minta pemilik dashboard menambahkan email Anda sebagai <em>Editor</em> lewat menu Share.</span></li>
-             <li><b>Muat ulang halaman</b><span>Foto koleksi, pesanan, dan semua data akan tampil.</span></li>`
-          : `<li><b>Minta akses Editor</b><span>Pemilik dashboard menambahkan email Anda sebagai <em>Editor</em> lewat menu Share.</span></li>
-             <li><b>Sudah punya akses di akun lain?</b><span>Keluar, lalu masuk dengan akun yang diundang.</span></li>
-             <li><b>Muat ulang halaman</b><span>Setelah akses diberikan, dashboard langsung terbuka.</span></li>`}
-      </ol>
-      <button class="btn gate-btn" type="button" id="gateReload">${ic('refresh')}Muat ulang halaman</button>`;
-    $('#gateReload').addEventListener('click', () => location.reload());
-    if (!masuk) {
-      DB.me().then((me) => {
-        const el = $('#gateText');
-        if (!el || !me || !me.name) return;
-        el.textContent = `Anda masuk sebagai ${me.name}, tetapi akun ini belum diundang untuk mengelola dashboard ini.`;
-      });
+    if (st === 'offline') {
+      body.innerHTML = `
+        <h1 class="gate-title">Tidak bisa terhubung ke server</h1>
+        <button class="btn gate-btn" type="button" id="gateReload">${ic('refresh')}Muat ulang halaman</button>`;
+      $('#gateReload').addEventListener('click', () => location.reload());
+      return;
     }
+    const setup = st === 'setup';
+    body.innerHTML = `
+      <h1 class="gate-title">${setup ? 'Buat akun pemilik' : 'Login'}</h1>
+      <form class="gate-form fields" id="gateForm" novalidate autocomplete="on">
+        ${setup ? '<label class="field span-2"><span>Kode pengaturan</span><input name="code" type="password" autocomplete="off" required></label>' : ''}
+        <label class="field span-2"><span>Email</span><input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
+        <label class="field span-2"><span>Kata sandi</span><input name="password" type="password" autocomplete="${setup ? 'new-password' : 'current-password'}" required></label>
+        <p class="gate-err" id="gateErr" role="alert" hidden></p>
+        <button class="btn gate-btn span-2" type="submit">${setup ? 'Buat akun' : 'Login'}</button>
+      </form>`;
+    const form = $('#gateForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.currentTarget;
+      const err = $('#gateErr');
+      err.hidden = true;
+      const btn = f.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        if (setup) await DB.setup(f.code.value, f.email.value, f.password.value);
+        else await DB.login(f.email.value, f.password.value);
+      } catch (ex) {
+        err.textContent = ex.message || 'Gagal masuk. Coba lagi.';
+        err.hidden = false;
+        f.password.value = '';
+        f.password.focus();
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
+
+  /** nama & tombol keluar di sidebar */
+  function fillUser() {
+    const u = DB.user;
+    if (!u) return;
+    $('#sideUserName').textContent = u.name || u.email;
+    $('#sideUserAvatar').textContent = initials(u.name || u.email);
+  }
+  $('#logoutBtn').addEventListener('click', () => DB.logout());
 
   /* dialog */
   function openDialog(d) {
@@ -2210,19 +2246,53 @@
 
   /* sidebar mobile */
   const side = $('#side');
+  const SIDE_KEY = 'ethania-erp-sidebar';
+  const wide = window.matchMedia('(min-width: 1025px)');
+  const menuBtn = $('#menuBtn');
+  // layar lebar: bar bisa dilipat dan pilihannya diingat; layar sempit: bar berupa laci
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(SIDE_KEY) === 'closed'; } catch (e) { /* penyimpanan diblokir */ }
+  function syncSide() {
+    const open = wide.matches ? !collapsed : side.classList.contains('open');
+    document.body.classList.toggle('side-collapsed', wide.matches && collapsed);
+    side.inert = wide.matches ? false : !open;   // rel ikon di layar lebar tetap bisa difokus
+    // rel ikon: label menu jadi tooltip
+    const rail = wide.matches && collapsed;
+    $$('.side-nav a[data-route]').forEach((a) => {
+      if (rail) a.title = VIEWS[a.dataset.route].title; else a.removeAttribute('title');
+    });
+    const web = side.querySelector('.side-link');
+    if (web) { if (rail) web.title = 'Lihat website'; else web.removeAttribute('title'); }
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+    $('#sideScrim').hidden = wide.matches || !open;
+  }
+  // closeSide/openSide: hanya laci layar sempit (dipakai pindah halaman, Esc, pencarian)
   function closeSide() {
+    if (wide.matches) return;
     side.classList.remove('open');
-    $('#sideScrim').hidden = true;
-    $('#menuBtn').setAttribute('aria-expanded', 'false');
+    syncSide();
   }
   function openSide() {
+    if (wide.matches) return;
     letakkanPencarian();  // pastikan kotak pencarian ada di tempat yang benar (mis. setelah layar diputar)
     side.classList.add('open');
-    $('#sideScrim').hidden = false;
-    $('#menuBtn').setAttribute('aria-expanded', 'true');
+    syncSide();
   }
-  $('#menuBtn').addEventListener('click', openSide);
+  // tombol buka/tutup: layar lebar melipat bar dan mengingat pilihannya
+  function toggleSide() {
+    if (wide.matches) {
+      collapsed = !collapsed;
+      try { localStorage.setItem(SIDE_KEY, collapsed ? 'closed' : 'open'); } catch (e) { /* abaikan */ }
+      syncSide();
+    } else if (side.classList.contains('open')) closeSide();
+    else openSide();
+  }
+  menuBtn.addEventListener('click', toggleSide);
+  $('#sideClose').addEventListener('click', toggleSide);
   $('#sideScrim').addEventListener('click', closeSide);
+  wide.addEventListener('change', () => { side.classList.remove('open'); syncSide(); });
+  syncSide();
 
   /* pencarian global */
   const sInput = $('#searchInput');
@@ -2250,21 +2320,13 @@
     if (diMenu === mqHp.matches) return;
     diMenu = mqHp.matches;
     sPop.hidden = true;
-    const tema = $('#themeBtn');
-    const bahasa = $('#langSwitch');
-    if (diMenu) {
-      $('#sideSearch').appendChild(searchBox);
-      // tema & bahasa ikut masuk menu, header tinggal judul + tombol pesanan baru
-      $('#prefTema').appendChild(tema);
-      $('#prefBahasa').appendChild(bahasa);
-    } else {
-      $('.top').insertBefore(searchBox, $('.top-actions'));
-      const nb = $('.top-actions .new-btn');
-      $('.top-actions').insertBefore(tema, nb);
-      $('.top-actions').insertBefore(bahasa, nb);
-    }
+    if (diMenu) $('#sideSearch').appendChild(searchBox);
+    else $('.top').insertBefore(searchBox, $('.top-actions'));
     sInput.placeholder = diMenu ? 'Cari pesanan, pelanggan…' : 'Cari pesanan, pelanggan, kebaya…';
   }
+  // tema selalu ada di sidebar; header tinggal status + tombol pesanan baru
+  $('#prefStatus').appendChild($('#syncChip'));
+  $('#prefTema').appendChild($('#themeBtn'));
   letakkanPencarian();
   if (mqHp.addEventListener) mqHp.addEventListener('change', letakkanPencarian);
   else mqHp.addListener(letakkanPencarian);  // Safari iOS 13
@@ -2293,49 +2355,11 @@
     }
   });
 
-  /* bahasa: Indonesia / English */
-  function syncLangSwitch() {
-    $$('#langSwitch [data-lang]').forEach((b) => {
-      const on = b.dataset.lang === I18N.lang;
-      b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', b.dataset.lang === 'en'
-        ? (on ? 'Language: English (tap to switch to Bahasa Indonesia)' : 'Switch to English')
-        : (on ? 'Bahasa: Indonesia (ketuk untuk ganti ke English)' : 'Ganti ke Bahasa Indonesia'));
-    });
-  }
-  $('#langSwitch').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-lang]');
-    if (!b) return;
-    // tombol bulat (hanya bahasa aktif yang tampil): ketuk untuk menukar
-    const ringkas = !b.closest('.side') && matchMedia('(max-width: 480px)').matches;
-    const next = b.dataset.lang === I18N.lang && ringkas ? (I18N.lang === 'en' ? 'id' : 'en') : b.dataset.lang;
-    I18N.set(next);
-  });
+  /* bahasa: English (bawaan, tanpa tombol pilihan) */
   I18N.onChange(() => {
     setLocale();
-    syncLangSwitch();
     if (current) refresh();
   });
-  syncLangSwitch();
-
-  /* mode demo: data contoh di memori; keluar demo memulihkan data asli */
-  const gantiDemo = async (btn) => {
-    const on = !DB.demo;
-    if (side.classList.contains('open')) closeSide();
-    [drawer, modal, miniModal].forEach(closeDialog);
-    UI.pesanan.edit = false;
-    UI.pesanan.pilih.clear();
-    UI.pesanan.page = 1;
-    btn.disabled = true;
-    try {
-      await DB.setDemo(on);
-      toast(on ? 'Mode demo aktif · data contoh' : 'Kembali ke data asli');
-    } finally {
-      btn.disabled = false;
-    }
-  };
-  $('#demoBtn').addEventListener('click', (e) => gantiDemo(e.currentTarget));
-  $('#noticeAct').addEventListener('click', (e) => gantiDemo(e.currentTarget));
 
   /* kredit: layar tetap di dashboard — gelembung hati memenuhi layar + kartu kecil berisi tautan Instagram */
   const creditPop = $('#creditPop');
@@ -2457,10 +2481,8 @@
     }
     if (ds.toggleTable) {
       const id = ds.toggleTable;
-      const showTable = el.getAttribute('aria-pressed') !== 'true';
-      el.setAttribute('aria-pressed', String(showTable));
-      el.lastChild.textContent = showTable ? 'Grafik' : 'Tabel';
-      el.firstElementChild.outerHTML = ic(showTable ? 'chart' : 'table');
+      const showTable = ds.view === 'table';
+      el.parentElement.querySelectorAll('[data-toggle-table]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
       $(`#${id}Chart`).hidden = showTable;
       $(`#${id}Table`).hidden = !showTable;
       if (!showTable) $(`#${id}Chart`)._draw?.();

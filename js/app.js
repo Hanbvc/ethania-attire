@@ -4,7 +4,7 @@
 (() => {
   'use strict';
 
-  const { CONFIG, ACARA, KELUARGA_WARNA, VIBE, KATALOG, CERITA_WARNA, FAQ, PANDUAN_UKURAN } = window.ETHANIA;
+  const { CONFIG, ACARA, KELUARGA_WARNA, VIBE, KATALOG, FAQ, PANDUAN_UKURAN } = window.ETHANIA;
   const Art = window.EthaniaArt;
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -573,7 +573,7 @@
         <p class="info-price">${rupiah(item.harga)} <small>/ ${CONFIG.durasiSewa}</small></p>
         <p class="info-desc">${esc(item.deskripsi)}</p>
         <dl class="specs">
-          <div><dt>Bahan</dt><dd>${esc(item.bahan)}</dd></div>
+          ${item.bahan ? `<div><dt>Bahan</dt><dd>${esc(item.bahan)}</dd></div>` : ''}
           <div><dt>Termasuk</dt><dd>${item.termasuk.map(esc).join(', ')}</dd></div>
           <div><dt>Cocok untuk</dt><dd>${item.acara.map((a) => acaraLabel[a]).join(', ')}</dd></div>
         </dl>
@@ -821,36 +821,6 @@
       });
     };
     walk(title);
-  }
-
-  /* ---------- Colour stories ---------- */
-  function initStories() {
-    const row = $('#stories');
-    row.innerHTML = CERITA_WARNA.filter((c) => byId[c.id]).map((c, i) => {
-      const it = byId[c.id];
-      return `<button class="story ${i === 0 ? 'active' : ''}" data-story="${it.id}" style="--story:${it.ilustrasi?.atas}" data-cursor="view" data-cursor-label="Buka" aria-label="${esc(c.judul)} — buka ${esc(it.nama)}">
-        <div class="story-art">${mediaHTML(it)}</div>
-        <span class="story-title">${esc(c.judul)}</span>
-        <div class="story-body">
-          <p class="story-quote">“${esc(c.kutipan)}”</p>
-          <p class="story-name">${esc(it.nama)}</p>
-          <span class="story-link">Lihat kebaya <svg class="ic"><use href="#i-arrow"/></svg></span>
-        </div>
-      </button>`;
-    }).join('');
-    const activate = (el) => $$('.story', row).forEach((s) => s.classList.toggle('active', s === el));
-    row.addEventListener('mouseover', (e) => {
-      const s = e.target.closest('.story');
-      if (s && finePointer) activate(s);
-    });
-    row.addEventListener('focusin', (e) => {
-      const s = e.target.closest('.story');
-      if (s) activate(s);
-    });
-    row.addEventListener('click', (e) => {
-      const s = e.target.closest('.story');
-      if (s) openDetail(s.dataset.story);
-    });
   }
 
   /* ---------- Style finder ---------- */
@@ -1174,7 +1144,6 @@
     updateStatus();
     setInterval(updateStatus, 60 * 1000);
     initHero();
-    initStories();
     initCatalog();
     initBag();
     initFinder();

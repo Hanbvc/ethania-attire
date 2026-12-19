@@ -1,0 +1,9 @@
+{
+  "name": "ethania-attire",
+  "private": true,
+  "type": "module",
+  "description": "Website katalog + dashboard ERP Ethania Attire (Cloudflare Workers + Neon Postgres)",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

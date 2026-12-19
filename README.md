@@ -36,7 +36,7 @@ Saran: foto potret dengan rasio **3:4** (misal 1200×1600 px) dan ukuran file di
 
 ## Dashboard ERP (back office)
 
-Folder `admin/` berisi dashboard ERP untuk operasional butik, dengan palet yang sama dengan website. Buka `http://localhost:4190/admin/` saat server lokal berjalan.
+Folder `admin/` berisi dashboard ERP untuk operasional butik, dengan palet yang sama dengan website. Buka di `https://afifnashan.site/admin/`. Dashboard memakai login email & kata sandi, dan datanya tersimpan di Neon Postgres lewat API di `worker/` (Cloudflare Worker).
 
 | Modul | Isi |
 |---|---|
@@ -53,26 +53,36 @@ File penting:
 ```
 admin/index.html     Kerangka halaman
 admin/css/admin.css  Tampilan (terang & gelap)
-admin/js/data.js     Penyimpanan: database Artifact (online) atau localStorage (lokal)
-admin/js/demo.js     Data contoh untuk tombol Demo di sidebar (juga ?demo di versi lokal)
+admin/js/data.js     Koneksi ke API: login, sinkronisasi data tiap 6 detik
 admin/js/charts.js   Grafik ringan tanpa library
 admin/js/i18n.js     Bahasa tampilan: kamus Indonesia → English
 admin/js/admin.js    Semua modul & interaksi
+worker/index.js      API (Cloudflare Worker): login, pengguna, data → Neon
+worker/schema.sql    Struktur tabel (dibuat otomatis saat pertama jalan)
 ```
 
-Dua cara dashboard menyimpan data:
+Akun & akses:
 
-- **Online (dipakai sehari-hari):** versi Artifact di claude.ai. Datanya tersimpan di database bersama dan langsung tersinkron ke semua admin. Undang admin lewat email sebagai **Editor** di menu Share. Editor bisa melihat dan mengubah semua data, sama persis dengan pemilik, **asal "Anyone with the link" dimatikan**. Aturan platform Claude: selama link publik aktif, akun dari luar organisasi Anda (termasuk Editor yang diundang lewat email) hanya bisa melihat. Pengunjung yang belum login hanya melihat layar masuk.
-- **Lokal:** buka `admin/` dari server lokal. Data hanya tersimpan di browser itu. Tambahkan `?demo` di URL (`/admin/?demo`) untuk mencoba dengan data contoh.
-- **Tombol Demo** (sidebar, di bawah Pengaturan): menukar tampilan ke data contoh yang hanya ada di memori browser. Koleksi, foto, dan aturan tetap milik butik; pesanan, pelanggan, pengeluaran, dan perbaikan diganti contoh. Perubahan selama demo tidak pernah ditulis ke database, dan Keluar demo (atau muat ulang) mengembalikan data asli.
+- **Akun pertama (pemilik):** buka `/admin/`, isi kode pengaturan (rahasia `SETUP_CODE` di Worker), email, dan kata sandi. Form ini hanya muncul selama belum ada akun sama sekali.
+- **Tambah staf:** Pengaturan → Pengguna (khusus pemilik). Peran: **Pemilik** (semua, termasuk kelola pengguna), **Editor** (lihat & ubah data), **Viewer** (hanya lihat).
+- Ganti kata sandi sendiri di Pengaturan → Akun saya. Login dikunci 15 menit setelah 5 kali salah.
+
+Deploy & rahasia:
+
+```bash
+npx wrangler deploy                      # upload website + dashboard + API
+npx wrangler secret put DATABASE_URL     # string koneksi Neon (branch production)
+npx wrangler secret put SETUP_CODE       # kode untuk membuat akun pemilik pertama
+```
+
+Untuk mencoba API di komputer, buat file `.dev.vars` (tidak ikut git) berisi `SETUP_CODE=...` dan `DATABASE_URL=...` (sebaiknya branch Neon terpisah, bukan production), lalu jalankan `npx wrangler dev`.
 
 Catatan:
 
 - Katalog awal diambil dari `js/katalog.js`. Setelah itu koleksi dikelola di menu Inventaris: **Tambah koleksi** untuk model baru, dan **Edit** untuk mengubah nama, harga, warna ilustrasi, atau mengarsipkan model. Setiap koleksi adalah **1 pcs dengan ukuran fleksibel (all size)** yang disesuaikan saat fitting, jadi dashboard tidak mencatat ukuran. Perubahan ini tersimpan di database dashboard dan belum otomatis tampil di website publik. Unduh "Katalog (JSON)" di Pengaturan, atau minta Claude menyalinnya ke `js/katalog.js`.
-- Setelah mengubah kode dashboard, versi Artifact perlu diterbitkan ulang supaya ikut berubah. Datanya tetap aman.
+- Setelah mengubah kode dashboard, jalankan `npx wrangler deploy`. Datanya tetap aman di Neon.
 - Unduh cadangan (CSV/JSON) dari menu Pengaturan minimal sebulan sekali.
-- Dashboard tampil dalam bahasa Inggris secara bawaan. Tombol **ID / EN** di kanan atas mengganti bahasa tampilan, dan pilihannya tersimpan di masing-masing perangkat. Pesan WhatsApp ke pelanggan, file ekspor, dan data yang diketik admin tetap dalam bahasa aslinya. Kalau menambah teks baru di dashboard, tambahkan juga terjemahannya di `admin/js/i18n.js`.
-- Jangan unggah folder `admin/` ke hosting publik. Versi lokal tidak punya login.
+- Dashboard tampil dalam bahasa Inggris. Pesan WhatsApp ke pelanggan, file ekspor, dan data yang diketik admin tetap dalam bahasa aslinya. Kalau menambah teks baru di dashboard, tambahkan juga terjemahannya di `admin/js/i18n.js`.
 
 ## Mencoba di komputer
 
@@ -82,9 +92,6 @@ python3 -m http.server 4190 --directory ethania-attire
 
 Setelah itu buka http://localhost:4190.
 
-## Online-kan (gratis)
+## Online
 
-- **Netlify Drop**: buka app.netlify.com/drop, lalu seret folder `ethania-attire`.
-- **Vercel** atau **GitHub Pages**: upload folder ini apa adanya karena tidak ada proses build.
-
-Setelah online, taruh link-nya di bio Instagram. Link detail tiap kebaya bisa dibagikan langsung, misalnya `namadomain.com/#kebaya/EA-01`.
+Situs berjalan di Cloudflare Workers (static assets + API) dengan domain `afifnashan.site` dan `www.afifnashan.site`. Deploy ulang dengan `npx wrangler deploy`. Link detail tiap kebaya bisa dibagikan langsung, misalnya `afifnashan.site/#kebaya/KBP-PINK-002`.

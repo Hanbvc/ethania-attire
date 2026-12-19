@@ -1,11 +1,10 @@
 /* ==========================================================================
    ETHANIA ERP — DATA
    --------------------------------------------------------------------------
-   Satu lapisan data, dua tempat simpan:
-   • Online  — saat dibuka sebagai Artifact di claude.ai: database bersama
-               (claude.use('db')), tersinkron langsung ke semua admin.
-   • Lokal   — saat dibuka dari folder admin/: localStorage browser ini.
-               Tambahkan ?demo di URL untuk mengisi data contoh (js/demo.js).
+   Data tersimpan di database Neon Postgres lewat API (/api/*) dan dipakai
+   bersama oleh semua admin. Akses wajib login (email & kata sandi); peran:
+   pemilik (kelola pengguna), editor (ubah data), dan hanya-lihat.
+   Perubahan dari perangkat lain tampil otomatis (polling berkala).
 
    Kebaya, harga & ukuran katalog dibaca dari ../js/katalog.js.
    Tanggal disimpan sebagai teks 'YYYY-MM-DD'; di memori diubah menjadi
@@ -23,7 +22,6 @@
   let KEBAYA = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
   const DAY = 864e5;
   const ATURAN_AWAL = { dpPersen: 50, denda: 50000, jaminanUang: 200000, laundry: 1 };
-  const LOCAL_KEY = 'ethania-erp-lokal-v2';
   const COLS = ['koleksi', 'foto', 'pesanan', 'pelanggan', 'biaya', 'perbaikan', 'stok', 'pengaturan'];
 
   const KANAL = [
@@ -94,81 +92,110 @@
     return d;
   }
 
-  /* ---------- tempat simpan ---------- */
-  function onlineBackend(db) {
-    const q = {
-      pesanan: db.collection('pesanan').orderBy('tglAmbil', 'desc').limit(1000),
-      pelanggan: db.collection('pelanggan').orderBy('sejak', 'desc').limit(1000),
-      biaya: db.collection('biaya').orderBy('tgl', 'desc').limit(1000),
-      perbaikan: db.collection('perbaikan').limit(500),
-      koleksi: db.collection('koleksi').limit(500),
-      foto: db.collection('foto').limit(500),
-      stok: db.collection('stok').limit(500),
-      pengaturan: db.collection('pengaturan').limit(10),
-    };
-    return {
-      subscribe: (col, next, fail) => q[col].onSnapshot((snap) => next(snap.docs.map((d) => [d.id, d.data()])), fail),
-      set: (col, id, data) => db.collection(col).doc(id).set(data),
-      update: (col, id, data) => db.collection(col).doc(id).update(data),
-      remove: (col, id) => db.collection(col).doc(id).delete(),
-      exists: async (col, id) => (await db.collection(col).doc(id).get()).exists,
-    };
+  /* ---------- tempat simpan: API Cloudflare ---------- */
+  async function api(method, path, body) {
+    let res;
+    try {
+      res = await fetch('/api' + path, {
+        method,
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-requested-with': 'ethania' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (e) {
+      throw { code: 'unavailable', status: 0, message: '' };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* tanpa isi */ }
+    if (!res.ok) throw { code: (data && data.code) || 'server', status: res.status, message: (data && data.message) || '' };
+    return data;
   }
 
-  function localBackend() {
-    let store = {};
-    try { store = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {}; } catch (e) { store = {}; }
-    const subs = {};
-    const save = () => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch (e) { /* penyimpanan penuh / mode privat */ } };
-    const fire = (col) => (subs[col] || []).forEach((fn) => fn(Object.entries(store[col] || {})));
-    addEventListener('storage', (e) => {
-      if (e.key !== LOCAL_KEY) return;
-      try { store = JSON.parse(e.newValue) || {}; } catch (er) { store = {}; }
-      Object.keys(subs).forEach(fire);
-    });
-    return {
-      subscribe(col, next) {
-        (subs[col] ||= []).push(next);
-        queueMicrotask(() => next(Object.entries(store[col] || {})));
-      },
-      async set(col, id, data) { (store[col] ||= {})[id] = JSON.parse(JSON.stringify(data)); save(); fire(col); },
-      async update(col, id, data) {
-        if (!store[col] || !store[col][id]) throw { code: 'invalid_argument' };
-        store[col][id] = { ...store[col][id], ...JSON.parse(JSON.stringify(data)) };
-        save();
-        fire(col);
-      },
-      async remove(col, id) { if (store[col]) delete store[col][id]; save(); fire(col); },
-      async exists(col, id) { return !!(store[col] && store[col][id]); },
-      isEmpty: () => !Object.values(store).some((c) => c && Object.keys(c).length),
-      seed(data) { store = data; save(); },
+  function httpBackend({ onAuthLost, onLink }) {
+    const cache = {};                 // col -> Map(id -> dokumen)
+    const subs = {};                  // col -> [callback]
+    let seq = 0;
+    let started = false;
+    let busy = false;
+    let timer = 0;
+    const list = (col) => [...(cache[col] || new Map()).entries()];
+    const fire = (col) => (subs[col] || []).forEach((fn) => fn(list(col)));
+    const put = (col, id, doc) => {
+      const m = (cache[col] ||= new Map());
+      if (JSON.stringify(m.get(id)) === JSON.stringify(doc)) return false;
+      m.set(id, doc);
+      return true;
     };
-  }
 
-  /** mode demo: data contoh hanya di memori, hilang saat keluar demo atau muat ulang */
-  function memoryBackend(seed) {
-    const store = JSON.parse(JSON.stringify(seed));
-    const subs = {};
-    const fire = (col) => (subs[col] || []).forEach((fn) => fn(Object.entries(store[col] || {})));
+    async function sync() {
+      if (busy) return;
+      busy = true;
+      try {
+        let more = true;
+        const first = !started;
+        const changed = new Set(first ? COLS : []);
+        // sedikit tumpang-tindih: transaksi yang selesai belakangan tetap terambil
+        let from = Math.max(0, seq - 200);
+        while (more) {
+          const r = await api('GET', '/sync?since=' + from);
+          for (const [col, c] of Object.entries(r.cols)) {
+            if (!COLS.includes(col)) continue;
+            for (const [id, doc] of c.set) if (put(col, id, doc)) changed.add(col);
+            for (const id of c.del) if ((cache[col] || new Map()).delete(id)) changed.add(col);
+          }
+          seq = Math.max(seq, r.seq);
+          from = r.seq;
+          more = r.more;
+        }
+        started = true;
+        changed.forEach(fire);
+        onLink(true);
+      } catch (e) {
+        if (e.status === 401) onAuthLost();
+        else onLink(false);
+      } finally {
+        busy = false;
+      }
+    }
+
+    const tick = () => { if (!document.hidden) sync(); };
     return {
-      subscribe(col, next) {
-        (subs[col] ||= []).push(next);
-        queueMicrotask(() => next(Object.entries(store[col] || {})));
+      subscribe(col, next) { (subs[col] ||= []).push(next); },
+      start() {
+        sync();
+        clearInterval(timer);
+        timer = setInterval(tick, 6000);
+        document.addEventListener('visibilitychange', tick);
+        addEventListener('focus', tick);
       },
-      async set(col, id, data) { (store[col] ||= {})[id] = JSON.parse(JSON.stringify(data)); fire(col); },
+      async set(col, id, data) {
+        const doc = JSON.parse(JSON.stringify(data));
+        await api('PUT', `/docs/${col}/${encodeURIComponent(id)}`, doc);
+        if (put(col, id, doc)) fire(col);
+      },
       async update(col, id, data) {
-        if (!store[col] || !store[col][id]) throw { code: 'invalid_argument' };
-        store[col][id] = { ...store[col][id], ...JSON.parse(JSON.stringify(data)) };
-        fire(col);
+        await api('PATCH', `/docs/${col}/${encodeURIComponent(id)}`, JSON.parse(JSON.stringify(data)));
+        const cur = (cache[col] || new Map()).get(id);
+        if (cur && put(col, id, { ...cur, ...JSON.parse(JSON.stringify(data)) })) fire(col);
+        sync();
       },
-      async remove(col, id) { if (store[col]) delete store[col][id]; fire(col); },
-      async exists(col, id) { return !!(store[col] && store[col][id]); },
+      async remove(col, id) {
+        await api('DELETE', `/docs/${col}/${encodeURIComponent(id)}`);
+        if ((cache[col] || new Map()).delete(id)) fire(col);
+      },
+      async exists(col, id) {
+        try { await api('GET', `/docs/${col}/${encodeURIComponent(id)}`); return true; } catch (e) {
+          if (e.status === 404) return false;
+          throw e;
+        }
+      },
     };
   }
 
   /* ---------- keadaan di memori ---------- */
   const S = {
-    mode: 'memuat',        // memuat | online | lokal | offline | demo
+    mode: 'memuat',        // memuat | online | offline
+    auth: 'memuat',        // memuat | setup | masuk | ok | offline
     canWrite: false,
     uid: null,
     user: null,
@@ -188,9 +215,6 @@
     custMap: new Map(),
   };
   const listeners = new Set();
-  let demo = null;          // backend memori selama mode demo
-  let asli = null;          // backend & mode asli yang disimpan selama demo
-  const terakhir = {};      // snapshot asli terakhir per koleksi, dipulihkan saat keluar demo
   let notifyTimer = 0;
   const notify = () => { clearTimeout(notifyTimer); notifyTimer = setTimeout(() => listeners.forEach((fn) => fn()), 16); };
 
@@ -237,10 +261,11 @@
       case 'bentrok': return 'Unit kebaya sudah terisi pada tanggal itu. Pilih ukuran atau tanggal lain.';
       case 'quota_exceeded': return 'Database penuh. Hapus data lama yang tidak diperlukan.';
       case 'resource_exhausted': return 'Terlalu banyak perubahan sekaligus. Tunggu sebentar lalu coba lagi.';
-      case 'invalid_argument': return 'Perubahan ditolak. Pastikan akun Anda diundang sebagai Editor.';
-      case 'revoked':
-      case 'not_granted': return 'Akses database dicabut. Muat ulang halaman.';
-      case 'readonly': return 'Akun ini hanya bisa melihat. Minta pemilik mengundang Anda sebagai Editor.';
+      case 'invalid_argument': return 'Data yang diubah sudah tidak ada. Muat ulang halaman.';
+      case 'unauthenticated': return 'Sesi berakhir. Muat ulang halaman lalu masuk lagi.';
+      case 'too_large': return 'Data terlalu besar. Kecilkan ukuran foto.';
+      case 'locked': return 'Terlalu banyak percobaan. Coba lagi nanti.';
+      case 'readonly': return 'Akun ini hanya bisa melihat. Minta pemilik mengubah peran Anda menjadi Editor.';
       default: return 'Gagal menyimpan. Periksa koneksi internet lalu coba lagi.';
     }
   }
@@ -254,8 +279,8 @@
         await new Promise((r) => setTimeout(r, 400 + Math.random() * 600));
         try { return await fn(S.backend); } catch (e2) { throw new Error(pesanError(e2)); }
       }
-      if (e && e.code === 'invalid_argument' && S.mode === 'online') { S.canWrite = false; notify(); }
-      throw new Error(e instanceof Error ? e.message : pesanError(e));
+      if (e && e.code === 'unauthenticated') { S.mode = 'offline'; S.auth = 'masuk'; S.canWrite = false; notify(); }
+      throw new Error(e instanceof Error ? e.message : (e && e.message) || pesanError(e));
     }
   }
 
@@ -273,7 +298,7 @@
 
   async function ensureCustomer(be, f) {
     const telp = normTelp(f.telp);
-    let c = S.pelanggan.find((x) => !x.demo && normTelp(x.telp) === telp);
+    let c = S.pelanggan.find((x) => normTelp(x.telp) === telp);
     if (c) {
       const ch = {};
       if (f.nama && f.nama !== c.nama) ch.nama = f.nama;
@@ -312,40 +337,11 @@
     get JAMINAN_UANG() { return S.aturan.jaminanUang; },
     get mode() { return S.mode; },
     get canWrite() { return S.canWrite; },
-    get demo() { return !!demo; },
-    get demoTersedia() { return typeof window.ERP_DEMO === 'function'; },
-    /** masuk / keluar mode demo; database asli tidak pernah disentuh */
-    async setDemo(on) {
-      await DB.ready;
-      if (!on === !demo || !DB.demoTersedia) return;
-      if (on) {
-        asli = { backend: S.backend, mode: S.mode, canWrite: S.canWrite, error: S.error };
-        const data = window.ERP_DEMO(today, KATALOG.filter((k) => k.aktif !== false));
-        // koleksi, foto & aturan tetap milik butik; pesanan, pelanggan, pengeluaran & perbaikan diganti contoh
-        data.koleksi = S.koleksi;
-        data.foto = Object.fromEntries(Object.entries(S.foto).map(([id, d]) => [id, { data: d }]));
-        data.stok = S.stok;
-        data.pengaturan = { aturan: S.aturan };
-        const be = memoryBackend(data);
-        demo = be;
-        Object.assign(S, { backend: be, mode: 'demo', canWrite: true, error: '' });
-        COLS.forEach((col) => be.subscribe(col, (entries) => { if (demo === be) apply(col, entries); }));
-      } else {
-        demo = null;
-        Object.assign(S, asli);
-        asli = null;
-        COLS.forEach((col) => {
-          apply(col, terakhir[col] || []);
-          if (!terakhir[col]) S.loaded.delete(col);
-        });
-      }
-      notify();
-    },
+    get auth() { return S.auth; },
+    get user() { return S.user; },
     get uid() { return S.uid; },
-    /** ada akun claude.ai yang masuk (null saat pengunjung belum login) */
-    get hasUser() { return !!S.user; },
     get error() { return S.error; },
-    get loaded() { return S.mode === 'offline' || COLS.every((c) => S.loaded.has(c)); },
+    get loaded() { return S.auth !== 'ok' || COLS.every((c) => S.loaded.has(c)); },
     get units() { return S.units; },
     get rentals() { return S.pesanan; },
     get customers() { return S.pelanggan; },
@@ -360,6 +356,8 @@
     isBaseKoleksi: (id) => BASE_IDS.has(id),
     /** foto koleksi (data URL JPEG) atau null bila belum diunggah */
     fotoOf: (id) => S.foto[id] || null,
+    /** foto untuk tampilan: unggahan admin, selain itu foto katalog website (../images/…) */
+    fotoSrc: (id) => S.foto[id] || (KEBAYA[id] && KEBAYA[id].foto && KEBAYA[id].foto[0] ? '../' + KEBAYA[id].foto[0] : null),
     koleksiExists: (id) => id in KEBAYA,
     nextKoleksiId() {
       const n = Object.values(KEBAYA).reduce((m, k) => Math.max(m, +(/^EA-(\d+)$/.exec(k.id) || [0, 0])[1]), 0) + 1;
@@ -673,22 +671,33 @@
       });
     },
 
-    /** nama admin dari id (hanya di mode online, lewat claude.use('user')) */
+    /** nama tampilan dari username (untuk riwayat & pembayaran) */
     async names(ids) {
       const list = [...new Set(ids.filter(Boolean))];
       if (!S.user || !list.length) return {};
       try {
-        const ps = await S.user.profiles(list);
-        return Object.fromEntries(list.map((id) => [id, (ps[id] && ps[id].name) || 'Admin']));
+        const { users } = await api('GET', '/directory');
+        const byName = Object.fromEntries(users.map((u) => [u.email, u.name]));
+        return Object.fromEntries(list.map((id) => [id, byName[id] || id]));
       } catch (e) {
         return {};
       }
     },
 
+    /** pengguna yang sedang masuk */
     async me() {
-      if (!S.user) return null;
-      try { return await S.user.me(); } catch (e) { return null; }
+      return S.user ? { name: S.user.name, isOwner: S.user.role === 'owner', canEdit: S.user.role !== 'viewer' } : null;
     },
+
+    /** masuk / pembuatan akun pemilik pertama / keluar / ganti kata sandi / kelola pengguna */
+    async login(email, password) { const r = await api('POST', '/login', { email, password }); await bukaSesi(r.user); },
+    async setup(code, email, password) { const r = await api('POST', '/setup', { code, email, password }); await bukaSesi(r.user); },
+    async logout() { try { await api('POST', '/logout'); } finally { location.reload(); } },
+    changePassword: (current, password) => api('POST', '/password', { current, password }),
+    users: async () => (await api('GET', '/users')).users,
+    addUser: (u) => api('POST', '/users', u),
+    editUser: (id, ch) => api('PATCH', '/users/' + encodeURIComponent(id), ch),
+    removeUser: (id) => api('DELETE', '/users/' + encodeURIComponent(id)),
 
     /** seluruh data sebagai objek JSON untuk cadangan */
     exportAll() {
@@ -698,42 +707,42 @@
   };
 
   /* ---------- mulai ---------- */
-  DB.ready = (async () => {
-    if (window.claude && typeof window.claude.use === 'function') {
-      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
-      S.user = user;
-      if (!db) {
-        S.mode = 'offline';
-        S.canWrite = false;
-        notify();
-        return;
-      }
-      S.backend = onlineBackend(db);
-      S.mode = 'online';
-      if (user) {
-        S.uid = await user.id().catch(() => null);
-        const w = await user.can('data.write').catch(() => null);
-        S.canWrite = w !== false;
-      } else S.canWrite = true;
-    } else {
-      S.backend = localBackend();
-      S.mode = 'lokal';
-      S.canWrite = true;
-      if (/[?&]demo\b/.test(location.search) && window.ERP_DEMO && S.backend.isEmpty()) S.backend.seed(window.ERP_DEMO(today));
-    }
-    const be = S.backend;
-    const sub = (col) => be.subscribe(col, (entries) => {
-      terakhir[col] = entries;
-      if (!demo) apply(col, entries);
-    }, (e) => {
-      const t = demo ? asli : S;   // selama demo, catat gangguan pada keadaan asli
-      if (e && e.code === 'revoked') { t.mode = 'offline'; t.canWrite = false; }
-      t.error = pesanError(e);
-      notify();
-      if (e && e.code === 'unavailable') setTimeout(() => sub(col), 3000);
+  function mulaiData() {
+    const be = httpBackend({
+      onAuthLost() { S.mode = 'offline'; S.auth = 'masuk'; S.canWrite = false; S.user = null; notify(); },
+      onLink(ok) {
+        const mode = ok ? 'online' : 'offline';
+        const err = ok ? '' : 'Tidak bisa terhubung ke server. Periksa koneksi internet.';
+        if (S.mode !== mode || S.error !== err) { S.mode = mode; S.error = err; notify(); }
+      },
     });
-    COLS.forEach(sub);
+    S.backend = be;
+    COLS.forEach((col) => be.subscribe(col, (entries) => apply(col, entries)));
+    be.start();
+  }
+
+  async function bukaSesi(user) {
+    S.user = user;
+    S.uid = user.email;
+    S.canWrite = user.role !== 'viewer';
+    S.auth = 'ok';
+    S.mode = 'online';
+    S.error = '';
+    mulaiData();
     notify();
+  }
+
+  DB.ready = (async () => {
+    try {
+      const ses = await api('GET', '/session');
+      if (ses.user) await bukaSesi(ses.user);
+      else { S.auth = ses.setup ? 'setup' : 'masuk'; S.mode = 'offline'; notify(); }
+    } catch (e) {
+      S.auth = 'offline';
+      S.mode = 'offline';
+      S.error = 'Tidak bisa terhubung ke server. Periksa koneksi internet.';
+      notify();
+    }
   })();
 
   window.ERP = { DB, util: { DAY, dateOf, isoOf, numOf, dow, todayNum, sumPay } };
