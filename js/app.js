@@ -4,7 +4,7 @@
 (() => {
   'use strict';
 
-  const { CONFIG, ACARA, KELUARGA_WARNA, VIBE, KATALOG, FAQ, PANDUAN_UKURAN } = window.ETHANIA;
+  const { CONFIG, ACARA, KELUARGA_WARNA, VIBE, KATALOG, FAQ } = window.ETHANIA;
   const Art = window.EthaniaArt;
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -35,7 +35,6 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
   const rupiahK = (n) => (n % 1000 === 0 ? `Rp ${n / 1000}K` : rupiah(n));
-  const ukuranRange = (u) => (u.length > 1 ? `${u[0]}–${u[u.length - 1]}` : u[0]);
 
   /* ---------- Waktu Malang (WIB) ---------- */
   function nowWIB() {
@@ -71,14 +70,13 @@
     fitting: `Halo ${CONFIG.nama} 🤍\nAku mau jadwalkan fitting di butik. Kapan bisa datang ya?`,
   };
 
-  function pesanSatu(item, { ukuran, tanggal } = {}) {
+  function pesanSatu(item, { tanggal } = {}) {
     const lines = [
       `Halo ${CONFIG.nama} 🤍`,
       'Aku mau tanya ketersediaan kebaya ini ya:',
       '',
       `✦ ${item.nama} (${item.id})`,
       `   Warna: ${item.warna}`,
-      `   Ukuran: ${ukuran || 'belum tahu, mohon dibantu'}`,
       `   Tanggal acara: ${tanggal ? fmtTanggal(tanggal) : '-'}`,
     ];
     const url = itemUrl(item.id);
@@ -93,7 +91,7 @@
     lines.push(`Aku mau tanya ketersediaan ${list.length > 1 ? 'beberapa kebaya' : 'kebaya'} ini:`, '');
     list.forEach((p, i) => {
       const it = byId[p.id];
-      lines.push(`${i + 1}. ${it.nama} (${it.id}) — ukuran ${p.ukuran || 'belum tahu'}`);
+      lines.push(`${i + 1}. ${it.nama} (${it.id})`);
     });
     lines.push('', `Tanggal acara: ${tanggal ? fmtTanggal(tanggal) : '-'}`, '', 'Terima kasih!');
     return lines.join('\n');
@@ -186,14 +184,9 @@
     if ($('#bag').open) renderBag();
   }
 
-  function addToBag(id, ukuran, fromEl) {
-    if (inBag(id)) {
-      const p = bag.find((b) => b.id === id);
-      if (ukuran) p.ukuran = ukuran;
-      saveBag();
-      return;
-    }
-    bag.push({ id, ukuran: ukuran || '' });
+  function addToBag(id, fromEl) {
+    if (inBag(id)) return;
+    bag.push({ id });
     saveBag();
     if (fromEl) flyToBag(fromEl, byId[id]);
     toast(`${byId[id].nama} disimpan ke Pilihanku`, { label: 'Lihat', fn: openBag });
@@ -204,12 +197,12 @@
     saveBag();
   }
 
-  function toggleBag(id, fromEl, ukuran) {
+  function toggleBag(id, fromEl) {
     if (inBag(id)) {
       removeFromBag(id);
-      toast(`${byId[id].nama} dihapus dari Pilihanku`, { label: 'Batal', fn: () => addToBag(id, ukuran) });
+      toast(`${byId[id].nama} dihapus dari Pilihanku`, { label: 'Batal', fn: () => addToBag(id) });
     } else {
-      addToBag(id, ukuran, fromEl);
+      addToBag(id, fromEl);
     }
   }
 
@@ -262,9 +255,6 @@
         <div>
           <button class="bag-name" data-detail="${it.id}">${esc(it.nama)}</button>
           <p class="bag-meta">${it.id} · ${rupiahK(it.harga)} / ${CONFIG.durasiSewa}</p>
-          <div class="bag-sizes" role="radiogroup" aria-label="Ukuran ${esc(it.nama)}">
-            ${it.ukuran.map((u) => `<button role="radio" aria-checked="${p.ukuran === u}" data-bag-size="${u}">${u}</button>`).join('')}
-          </div>
         </div>
         <button class="icon-btn bag-remove" data-bag-remove aria-label="Hapus ${esc(it.nama)}"><svg class="ic"><use href="#i-close"/></svg></button>
       </div>`;
@@ -286,20 +276,13 @@
     const list = $('#bagList');
     list.addEventListener('click', (e) => {
       const row = e.target.closest('.bag-item');
-      const size = e.target.closest('[data-bag-size]');
       const detail = e.target.closest('[data-detail]');
       if (e.target.closest('[data-go-catalog]')) {
         closeDialog($('#bag'));
         $('#katalog').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
         return;
       }
-      if (size && row) {
-        const p = bag.find((b) => b.id === row.dataset.id);
-        p.ukuran = p.ukuran === size.dataset.bagSize ? '' : size.dataset.bagSize;
-        store.set(BAG_KEY, bag);
-        $$('[data-bag-size]', row).forEach((b) => b.setAttribute('aria-checked', b.dataset.bagSize === p.ukuran));
-        updateBagLink();
-      } else if (e.target.closest('[data-bag-remove]') && row) {
+      if (e.target.closest('[data-bag-remove]') && row) {
         row.classList.add('out');
         setTimeout(() => removeFromBag(row.dataset.id), 350);
       } else if (detail) {
@@ -369,7 +352,7 @@
   }
 
   /* ---------- Katalog ---------- */
-  const state = { warna: '', q: '', ukuran: '', hijab: false, sort: 'populer' };
+  const state = { warna: '', q: '', hijab: false, sort: 'populer' };
 
   function cardHTML(item, i) {
     const v = views(item);
@@ -389,7 +372,6 @@
         <h3 class="card-name"><button data-detail="${item.id}">${esc(item.nama)}</button></h3>
         <p class="card-meta">
           <i class="swatch" style="background:${item.ilustrasi?.atas || '#ddd'}"></i>${esc(item.warna)}
-          <span class="sep sep-size"></span><span class="tag-size">${ukuranRange(item.ukuran)}</span>
           ${item.hijab ? '<span class="sep"></span><span class="tag-hijab">Hijab friendly</span>' : ''}
         </p>
         <div class="card-foot">
@@ -406,7 +388,6 @@
     const q = state.q.trim().toLowerCase();
     let list = KATALOG.filter((it) => {
       if (state.warna && it.keluarga !== state.warna) return false;
-      if (state.ukuran && !it.ukuran.includes(state.ukuran)) return false;
       if (state.hijab && !it.hijab) return false;
       if (q) {
         const hay = [it.nama, it.warna, it.id, it.bahan, it.label || '', ...it.acara, it.hijab ? 'hijab' : ''].join(' ').toLowerCase();
@@ -424,7 +405,7 @@
   }
 
   function isFiltered() {
-    return state.warna || state.q || state.ukuran || state.hijab;
+    return state.warna || state.q || state.hijab;
   }
 
   function renderGrid() {
@@ -459,7 +440,6 @@
       e.currentTarget.setAttribute('aria-pressed', state.hijab);
       renderGrid();
     });
-    $('#sizeSelect').addEventListener('change', (e) => { state.ukuran = e.target.value; renderGrid(); });
     $('#sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; renderGrid(); });
     let t;
     $('#searchInput').addEventListener('input', (e) => {
@@ -468,9 +448,8 @@
     });
 
     const reset = () => {
-      Object.assign(state, { warna: '', q: '', ukuran: '', hijab: false });
+      Object.assign(state, { warna: '', q: '', hijab: false });
       $('#searchInput').value = '';
-      $('#sizeSelect').value = '';
       $('#hijabToggle').setAttribute('aria-pressed', 'false');
       syncSwatches();
       renderGrid();
@@ -501,7 +480,7 @@
   }
 
   /* ---------- Detail kebaya ---------- */
-  const detail = { item: null, ukuran: '', slide: 0, pushed: false };
+  const detail = { item: null, slide: 0, pushed: false };
 
   function detailHTML(item) {
     const v = views(item);
@@ -525,7 +504,6 @@
         ${v.length > 1 ? `<div class="thumbs" role="tablist" aria-label="Galeri">
           ${v.map((x, i) => `<button class="thumb ${i === 0 ? 'active' : ''}" data-slide="${i}" aria-label="${esc(x.label || 'Foto ' + (i + 1))}">${mediaHTML(item, x)}</button>`).join('')}
         </div>` : ''}
-        <p class="gallery-hint">${finePointer ? 'Klik gambar untuk zoom' : 'Geser untuk melihat detail'}</p>
       </div>
       <div class="info" id="detailInfo">
         <div class="info-top">
@@ -542,14 +520,6 @@
           <div><dt>Cocok untuk</dt><dd>${item.acara.map((a) => acaraLabel[a]).join(', ')}</dd></div>
         </dl>
 
-        <div class="field-label"><span>Pilih ukuran</span>
-          <button type="button" data-size-guide><svg class="ic"><use href="#i-ruler"/></svg>Panduan ukuran</button>
-        </div>
-        <div class="sizes" role="radiogroup" aria-label="Ukuran">
-          ${item.ukuran.map((u) => `<button class="size" role="radio" aria-checked="false" data-size="${u}">${u}</button>`).join('')}
-        </div>
-        <p class="size-flex">Belum yakin? Lewati saja — admin akan bantu saat fitting.</p>
-
         <label class="field-label" for="detailDate"><span>Tanggal acara</span></label>
         <input class="date-input" type="date" id="detailDate" min="${nowWIB().iso}" value="${tanggal >= nowWIB().iso ? tanggal : ''}">
 
@@ -560,7 +530,7 @@
           <button class="square-btn" id="detailSave" aria-pressed="${inBag(item.id)}" aria-label="Simpan ke Pilihanku"><svg class="ic"><use href="#i-heart"/></svg></button>
           <button class="square-btn" id="detailShare" aria-label="Bagikan"><svg class="ic"><use href="#i-share"/></svg></button>
         </div>
-        <p class="info-note"><svg class="ic"><use href="#i-spark"/></svg>Pesan otomatis berisi nama kebaya, ukuran & tanggal acaramu.</p>
+        <p class="info-note"><svg class="ic"><use href="#i-spark"/></svg>Pesan otomatis berisi nama kebaya & tanggal acaramu.</p>
 
         <div class="related">
           <h4>Kamu mungkin juga suka</h4>
@@ -573,7 +543,7 @@
 
   function updateDetailWA() {
     if (!detail.item) return;
-    $('#detailWA').href = waLink(pesanSatu(detail.item, { ukuran: detail.ukuran, tanggal: $('#detailDate').value }));
+    $('#detailWA').href = waLink(pesanSatu(detail.item, { tanggal: $('#detailDate').value }));
   }
 
   function goSlide(i) {
@@ -593,10 +563,8 @@
     const dlg = $('#detail');
     const wasOpen = dlg.open;
     detail.item = item;
-    detail.ukuran = (bag.find((b) => b.id === id) || {}).ukuran || '';
     detail.slide = 0;
     $('#detailBody').innerHTML = detailHTML(item);
-    if (detail.ukuran) $(`.size[data-size="${detail.ukuran}"]`)?.setAttribute('aria-checked', 'true');
     updateDetailWA();
     bindDetail();
     $('#detailBody').scrollTop = 0;
@@ -625,22 +593,13 @@
   function bindDetail() {
     const body = $('#detailBody');
     body.onclick = (e) => {
-      const s = e.target.closest('[data-size]');
-      if (s) {
-        detail.ukuran = detail.ukuran === s.dataset.size ? '' : s.dataset.size;
-        $$('.size', body).forEach((b) => b.setAttribute('aria-checked', b.dataset.size === detail.ukuran));
-        if (inBag(detail.item.id)) addToBag(detail.item.id, detail.ukuran);
-        updateDetailWA();
-        return;
-      }
       const th = e.target.closest('[data-slide]');
       if (th) return goSlide(Number(th.dataset.slide));
       const rel = e.target.closest('[data-related]');
       if (rel) return openDetail(rel.dataset.related);
-      if (e.target.closest('[data-size-guide]')) return openDialog($('#sizeGuide'));
       if (e.target.closest('#detailSave')) {
         const btn = $('#detailSave');
-        toggleBag(detail.item.id, btn, detail.ukuran);
+        toggleBag(detail.item.id, btn);
         btn.setAttribute('aria-pressed', inBag(detail.item.id));
         return;
       }
@@ -867,7 +826,7 @@
       setProgress();
       const top = KATALOG.map(score).sort((a, b) => b.s - a.s).slice(0, 3);
       const ids = top.map((t) => t.it.id);
-      const pesan = pesanBanyak(ids.map((id) => ({ id, ukuran: '' })), { tanggal: store.get('ethania-form', {}).tanggal });
+      const pesan = pesanBanyak(ids.map((id) => ({ id })), { tanggal: store.get('ethania-form', {}).tanggal });
       stage.innerHTML = `<div class="finder-step finder-result">
         <p class="finder-count">Hasil untukmu</p>
         <h3>Kebaya yang paling <em>kamu banget</em></h3>
@@ -904,7 +863,7 @@
       if (e.target.closest('[data-restart]')) { step = 0; Object.keys(answers).forEach((k) => delete answers[k]); renderStep(); return; }
       if (e.target.closest('[data-save-all]')) {
         const btn = e.target.closest('[data-save-all]');
-        stage.dataset.ids.split(',').forEach((id) => { if (!inBag(id)) addToBag(id, '', btn); });
+        stage.dataset.ids.split(',').forEach((id) => { if (!inBag(id)) addToBag(id, btn); });
         toast('Tiga kebaya disimpan ke Pilihanku', { label: 'Lihat', fn: openBag });
         return;
       }
@@ -931,13 +890,6 @@
       item.classList.toggle('open', open);
       q.setAttribute('aria-expanded', open);
     });
-  }
-
-  /* ---------- Panduan ukuran ---------- */
-  function initSizeGuide() {
-    const { kolom, baris } = PANDUAN_UKURAN;
-    $('#sizeTable').innerHTML = `<thead><tr>${kolom.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead>
-      <tbody>${baris.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
   }
 
   /* ---------- Header, menu, dock, FAB ---------- */
@@ -1112,7 +1064,6 @@
     initBag();
     initFinder();
     initFAQ();
-    initSizeGuide();
     initDialogs();
     initChrome();
     initReveal();

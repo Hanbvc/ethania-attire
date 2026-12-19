@@ -9,7 +9,7 @@ Tanpa build tool: cukup HTML, CSS, dan JavaScript biasa.
 ```
 index.html          Struktur halaman
 css/style.css       Tampilan (warna, font, layout)
-js/katalog.js       ← DATA: kebaya, harga, WA, jam buka, FAQ, panduan ukuran
+js/katalog.js       ← DATA: kebaya, harga, WA, jam buka, FAQ
 js/ilustrasi.js     Ilustrasi kebaya otomatis (dipakai selama belum ada foto)
 js/app.js           Interaksi (filter, detail, Pilihanku, Style Finder, dll.)
 assets/favicon.svg  Ikon tab browser
@@ -24,7 +24,8 @@ Semua isi ada di **`js/katalog.js`**, jadi file lain tidak perlu disentuh.
 - **Harga**: angka `harga` di tiap kebaya adalah **contoh**. Sesuaikan dengan harga asli.
 - **Kebaya baru**: salin satu blok `{ id: 'EA-xx', ... }`, lalu ubah isinya. `id` harus unik.
 - **Promo / pengumuman**: pita pengumuman di atas halaman sudah dihapus, jadi isian `pengumuman` dan `promo` saat ini tidak tampil di website.
-- **FAQ & panduan ukuran**: ubah di bagian `FAQ` dan `PANDUAN_UKURAN`. Isinya masih umum, jadi sesuaikan dengan kebijakan butik (jaminan, durasi sewa, ukuran asli).
+- **FAQ**: ubah di bagian `FAQ`. Isinya masih umum, jadi sesuaikan dengan kebijakan butik (jaminan, durasi sewa).
+- **Ukuran**: website dan dashboard tidak menampilkan ukuran. Setiap kebaya 1 pcs dan disesuaikan saat fitting.
 
 ## Menambah foto asli
 

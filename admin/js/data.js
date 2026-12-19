@@ -6,7 +6,7 @@
    pemilik (kelola pengguna), editor (ubah data), dan hanya-lihat.
    Perubahan dari perangkat lain tampil otomatis (polling berkala).
 
-   Kebaya, harga & ukuran katalog dibaca dari ../js/katalog.js.
+   Kebaya & harga katalog dibaca dari ../js/katalog.js.
    Tanggal disimpan sebagai teks 'YYYY-MM-DD'; di memori diubah menjadi
    nomor hari (UTC) supaya mudah dihitung.
    ========================================================================== */
@@ -17,7 +17,7 @@
   const BASE = ETHANIA.KATALOG;
   const BASE_IDS = new Set(BASE.map((k) => k.id));
   const ILUSTRASI_AWAL = { atas: '#EFE5D3', aksen: '#C6A468', bawah: '#6B5140', motif: 'satin', leher: 'v' };
-  const KEBAYA_AWAL = { nama: 'Kebaya baru', warna: '', keluarga: 'netral', vibe: 'netral', acara: ['wisuda'], hijab: false, ukuran: [], harga: 0, label: null, populer: 50, bahan: '', termasuk: [], deskripsi: '', foto: [], aktif: true };
+  const KEBAYA_AWAL = { nama: 'Kebaya baru', warna: '', keluarga: 'netral', vibe: 'netral', acara: ['wisuda'], hijab: false, harga: 0, label: null, populer: 50, bahan: '', termasuk: [], deskripsi: '', foto: [], aktif: true };
   let KATALOG = BASE.slice();
   let KEBAYA = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
   const DAY = 864e5;
@@ -258,7 +258,7 @@
 
   function pesanError(e) {
     switch (e && e.code) {
-      case 'bentrok': return 'Unit kebaya sudah terisi pada tanggal itu. Pilih ukuran atau tanggal lain.';
+      case 'bentrok': return 'Kebaya ini sudah terisi pada tanggal itu. Pilih tanggal lain.';
       case 'quota_exceeded': return 'Database penuh. Hapus data lama yang tidak diperlukan.';
       case 'resource_exhausted': return 'Terlalu banyak perubahan sekaligus. Tunggu sebentar lalu coba lagi.';
       case 'invalid_argument': return 'Data yang diubah sudah tidak ada. Muat ulang halaman.';

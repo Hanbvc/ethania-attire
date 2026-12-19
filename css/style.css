@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ETHANIA ATTIRE — Luxury Minimalist Kebaya Rental
+   ETHANIA ATTIRE — Luxury Minimalist Kebaya Premium
    ========================================================================== */
 
 :root {
@@ -1056,7 +1056,7 @@ em { font-style: italic; }
   position: relative;
   width: min(460px, 100%);
   aspect-ratio: 4 / 5;
-  border-radius: 999px 999px 16px 16px;
+  border-radius: 20px;
   overflow: hidden;
   background: var(--cream);
   box-shadow: 0 40px 80px -40px rgba(42, 33, 27, .4);
@@ -1285,7 +1285,6 @@ dialog.show::backdrop { opacity: 1; }
 }
 .thumb svg, .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .thumb.active { opacity: 1; outline-color: var(--gold-deep); }
-.gallery-hint { text-align: center; font: 400 .7rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--taupe); }
 
 .info { position: relative; overflow-y: auto; padding: 44px 44px 36px; overscroll-behavior: contain; }
 .info-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1302,22 +1301,6 @@ dialog.show::backdrop { opacity: 1; }
 .specs dd { margin: 0; }
 
 .field-label { display: flex; justify-content: space-between; align-items: center; margin: 24px 0 10px; font: 500 .62rem/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--taupe); }
-.field-label button { font: 500 .62rem/1 var(--sans); letter-spacing: .16em; color: var(--gold-deep); display: inline-flex; gap: 6px; align-items: center; }
-.field-label button .ic { width: 15px; height: 15px; }
-.sizes { display: flex; flex-wrap: wrap; gap: 8px; }
-.size {
-  min-width: 52px;
-  height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  font: 500 .82rem/1 var(--sans);
-  letter-spacing: .06em;
-  transition: all .3s var(--ease);
-}
-.size:hover { border-color: var(--espresso); }
-.size[aria-checked="true"] { background: var(--espresso); border-color: var(--espresso); color: var(--ivory); }
-.size-flex { font: 400 .78rem/1.4 var(--sans); color: var(--taupe); margin-top: 8px; }
 
 .date-input {
   width: 100%;
@@ -1382,16 +1365,6 @@ dialog.show::backdrop { opacity: 1; }
 .bag-thumb svg, .bag-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .bag-name { font: 500 1.2rem/1.1 var(--serif); text-align: left; }
 .bag-meta { margin-top: 4px; font-size: .78rem; color: var(--taupe); }
-.bag-sizes { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
-.bag-sizes button {
-  min-width: 34px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  font: 500 .68rem/1 var(--sans);
-}
-.bag-sizes button[aria-checked="true"] { background: var(--espresso); color: var(--ivory); border-color: var(--espresso); }
 .bag-remove { color: var(--taupe); }
 .bag-remove:hover { color: var(--espresso); }
 .bag-empty { padding: 60px 10px; text-align: center; display: grid; justify-items: center; gap: 12px; color: var(--ink-soft); }
@@ -1415,23 +1388,6 @@ dialog.show::backdrop { opacity: 1; }
 }
 .field input:focus { outline: 0; border-color: var(--gold-deep); }
 
-/* Panduan ukuran */
-.sheet {
-  width: min(560px, 94vw);
-  margin: auto;
-  border-radius: 24px;
-  background: var(--ivory);
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity .4s var(--ease), transform .55s var(--ease-out);
-}
-.sheet.show { opacity: 1; transform: none; }
-.table-wrap { padding: 8px 28px; overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th { font: 500 .6rem/1.3 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--taupe); text-align: left; padding: 14px 10px 10px 0; }
-td { padding: 13px 10px 13px 0; border-top: 1px solid var(--line); }
-td:first-child { font: 500 1.15rem/1 var(--serif); }
-.sheet-note { padding: 10px 28px 28px; font-size: .84rem; color: var(--ink-soft); }
 
 /* Toast */
 .toast {
@@ -1711,7 +1667,7 @@ td:first-child { font: 500 1.15rem/1 var(--serif); }
   }
   .sw { width: min(36px, 9vw); height: min(36px, 9vw); }
   .sw::after { display: none; }
-  .toolbar-right { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .toolbar-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .select select { width: 100%; height: 44px; padding-left: 18px; }
   .result-bar p { font-size: .8rem; }
 
@@ -1720,7 +1676,6 @@ td:first-child { font: 500 1.15rem/1 var(--serif); }
   .card-body { padding: 12px 2px 0; }
   .card-name { font-size: 1.22rem; line-height: 1.12; }
   .card-meta { margin-top: 6px; font-size: .74rem; gap: 6px; }
-  .card-meta .sep-size, .card-meta .tag-size { display: none; }
   .card-meta .tag-hijab { width: 100%; font-size: .7rem; margin-top: -2px; }
   .card-meta .sep:has(+ .tag-hijab) { display: none; }
   .card-foot { margin-top: 12px; padding-top: 12px; }
@@ -1817,8 +1772,6 @@ td:first-child { font: 500 1.15rem/1 var(--serif); }
   .square-btn { width: 50px; height: 50px; }
   .related-row { gap: 8px; }
   .drawer-head { padding: calc(22px + env(safe-area-inset-top)) 20px 16px; }
-  .bag-sizes { gap: 6px; }
-  .bag-sizes button { min-width: 40px; height: 34px; font-size: .72rem; }
   .drawer-list { padding: 6px 20px; }
   .drawer-foot { padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); }
 }
