@@ -1254,7 +1254,7 @@
           </section>
           ${DB.user && DB.user.role === 'owner' ? `<section class="card" id="usersCard">
             <header class="card-head"><h2 class="card-title">Pengguna</h2></header>
-            <p class="field-note">Nomor WhatsApp yang diisi di sini bisa bertanya ke AI Agent lewat chat ke nomor Ethania. Nomor lain tidak dibalas.</p>
+            <p class="field-note">Nomor WhatsApp yang diisi di sini bisa bertanya ke AI Agent lewat chat ke nomor Ethania atau tag di grup. Nomor lain tidak dibalas.</p>
             <ul class="user-list" id="userList"></ul>
             <form id="userForm" class="fields" novalidate>
               <label class="field"><span>Email</span><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>

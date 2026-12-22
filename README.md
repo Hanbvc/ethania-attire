@@ -101,7 +101,7 @@ Asisten chat berbasis Claude (`claude-opus-5-5`). Kemampuannya:
 - **Kode:** `worker/agent.js` (Worker: memanggil Claude, memanggil server WhatsApp MCP, menyimpan percakapan yang menunggu persetujuan di tabel `agent_runs`) dan `admin/js/agent.js` (tampilan chat dan alat data). Alat data dijalankan di browser memakai fungsi dashboard yang sama, jadi pengecekan bentrok jadwal dan DP selalu konsisten.
 - **Mengaktifkan:** `sudo ethania-secret ANTHROPIC_API_KEY` di VPS (buat key di console.anthropic.com). Model dipanggil dengan effort `medium` dan *fallback* bawaan Anthropic bila sebuah permintaan ditolak filter keamanan.
 - **WhatsApp:** berjalan di VPS lewat WhatsApp MCP (lihat `vps/README.md`). Nomor ditautkan pemilik atau editor lewat scan QR di Pengaturan; hanya pemilik yang bisa melepasnya. Sebelum itu, AI Agent tetap berjalan tanpa alat WhatsApp.
-- **Tanya lewat WhatsApp:** nomor admin yang diisi di Pengaturan → Pengguna (khusus pemilik) bisa bertanya dengan chat ke nomor Ethania dan dijawab otomatis. Hanya membaca data; nomor lain, grup, dan pesan lama tidak dibalas. Maksimal 30 pertanyaan per nomor per jam. Kode: `worker/wa-bot.js`, `vps/erp-data.mjs`, `/inbox` di `vps/serve_http.py`.
+- **Tanya lewat WhatsApp:** nomor admin yang diisi di Pengaturan → Pengguna (khusus pemilik) bisa bertanya lewat chat pribadi ke nomor Ethania, atau men-tag nomor itu di grup (dibalas di grup tersebut, terbaca semua anggota). Hanya membaca data; nomor lain, pesan grup tanpa tag, dan pesan lama tidak dibalas. Maksimal 30 pertanyaan per nomor per jam. Kode: `worker/wa-bot.js`, `vps/erp-data.mjs`, `/inbox` di `vps/serve_http.py`.
 - **Riwayat chat:** disimpan di browser masing-masing admin. Tombol **New chat** menghapusnya.
 
 ## Mencoba di komputer

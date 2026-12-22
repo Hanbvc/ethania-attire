@@ -1,12 +1,13 @@
 /* ==========================================================================
    ETHANIA ERP — balasan WhatsApp AI Agent untuk admin
    --------------------------------------------------------------------------
-   Server VPS memantau pesan masuk di nomor WhatsApp Ethania. Hanya chat
-   pribadi dari nomor yang didaftarkan di dashboard (Pengaturan → Pengguna)
-   yang dijawab; pengirim lain, grup, dan pesan lama diabaikan tanpa balasan.
+   Server VPS memantau pesan masuk di nomor WhatsApp Ethania. Hanya nomor yang
+   didaftarkan di dashboard (Pengaturan → Pengguna) yang dijawab: lewat chat
+   pribadi, atau di grup bila nomor Ethania di-tag (balasan ke grup itu).
+   Pengirim lain, pesan grup tanpa tag, dan pesan lama diabaikan tanpa balasan.
    Di sini AI hanya bisa MEMBACA data butik: tidak ada alat tambah data,
-   buat file, baca chat, atau kirim ke nomor lain. Balasan selalu dikirim ke
-   nomor pengirim, ditentukan oleh server, bukan oleh model.
+   buat file, baca chat, atau kirim ke nomor lain. Tujuan balasan (pengirim,
+   atau grup tempat di-tag) ditentukan oleh server, bukan oleh model.
    ========================================================================== */
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -29,6 +30,8 @@ const SYSTEM = `Kamu adalah AI Agent Ethania Attire (butik penyewaan kebaya prem
 - Butik tutup hari Minggu. Mata uang Rupiah (tulis seperti Rp350.000).
 - Jawab dalam bahasa yang dipakai admin.`;
 
+const GROUP_NOTE = ' Pertanyaan ini diajukan di grup, jadi jawabanmu terbaca oleh semua anggota grup: jawab seperlunya saja dan jangan cantumkan nomor telepon pelanggan kecuali diminta.';
+
 /** Markdown → format WhatsApp. */
 export const waText = (s) => String(s).replace(/\*\*([^*]+)\*\*/g, '*$1*').replace(/^#{1,6}\s+(.*)$/gm, '*$1*').trim();
 
@@ -47,20 +50,23 @@ export function createWaBot({ env, db, loadTools, claude, wa, fetchImpl = fetch,
   });
   let cursor = null;                 // null = belum tahu posisi terakhir; pesan lama dilewati
   const seen = new Set();
-  const queue = new Map();           // nomor → tugas berjalan (dijawab berurutan)
-  const chats = new Map();           // nomor → { at, turns }
+  const queue = new Map();           // percakapan → tugas berjalan (dijawab berurutan)
+  const chats = new Map();           // percakapan → { at, turns }; chat pribadi dan tiap grup terpisah
   const asked = new Map();           // nomor → waktu pertanyaan sejam terakhir
 
-  async function ask(user, phone, question) {
+  const keyOf = (msg) => `${msg.group || ''}|${msg.phone}`;
+
+  async function ask(user, msg, question) {
     const tools = await loadTools(user);
-    const chat = chats.get(phone);
+    const key = keyOf(msg);
+    const chat = chats.get(key);
     const turns = chat && now() - chat.at < HISTORY_TTL ? chat.turns : [];
     const messages = [...turns, { role: 'user', content: question }];
     const wib = new Date(now() + 7 * 3600 * 1000);
     const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][wib.getUTCDay()];
     const system = [
       { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
-      { type: 'text', text: `Hari ini: ${hari}, ${wib.toISOString().slice(0, 10)} (WIB). Admin: ${user.name}.` },
+      { type: 'text', text: `Hari ini: ${hari}, ${wib.toISOString().slice(0, 10)} (WIB). Admin: ${user.name}.${msg.group ? GROUP_NOTE : ''}` },
     ];
     for (let step = 0; step < MAX_STEPS; step++) {
       const res = await client.beta.messages.create({
@@ -74,7 +80,7 @@ export function createWaBot({ env, db, loadTools, claude, wa, fetchImpl = fetch,
       if (!calls.length) {
         const answer = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim() || 'Maaf, saya belum bisa menjawab. Coba ulangi.';
         const history = [...turns, { role: 'user', content: question }, { role: 'assistant', content: answer }].slice(-HISTORY_TURNS * 2);
-        chats.set(phone, { at: now(), turns: history });
+        chats.set(key, { at: now(), turns: history });
         return answer;
       }
       messages.push({
@@ -104,14 +110,14 @@ export function createWaBot({ env, db, loadTools, claude, wa, fetchImpl = fetch,
     if (recent.length === PER_HOUR) reply = `Batas ${PER_HOUR} pertanyaan per jam tercapai. Coba lagi nanti.`;
     else {
       try {
-        reply = await ask(user, msg.phone, msg.text.slice(0, 2000));
+        reply = await ask(user, msg, msg.text.slice(0, 2000));
       } catch (e) {
         log.error('wa bot', (e && e.stack) || e);
         reply = 'Maaf, AI Agent sedang bermasalah: ' + friendlyError(e);
       }
     }
-    await send(msg.phone, waText(reply).slice(0, MAX_REPLY));
-    log.log(`wa bot: menjawab ${user.email}`);
+    await send(msg.group || msg.phone, waText(reply).slice(0, MAX_REPLY));
+    log.log(`wa bot: menjawab ${user.email}${msg.group ? ' di grup' : ''}`);
   }
 
   /** Ambil pesan baru sekali. Mengembalikan janji yang selesai saat semua balasan putaran ini terkirim. */
@@ -127,11 +133,12 @@ export function createWaBot({ env, db, loadTools, claude, wa, fetchImpl = fetch,
       if (seen.has(msg.id) || !msg.phone || !String(msg.text || '').trim() || now() - msg.ts * 1000 > MAX_AGE) continue;
       seen.add(msg.id);
       if (seen.size > 2000) seen.delete(seen.values().next().value);
-      const job = (queue.get(msg.phone) || Promise.resolve())
+      const key = keyOf(msg);
+      const job = (queue.get(key) || Promise.resolve())
         .then(() => handle(msg))
         .catch((e) => log.error('wa bot', (e && e.message) || e))
-        .finally(() => { if (queue.get(msg.phone) === job) queue.delete(msg.phone); });
-      queue.set(msg.phone, job);
+        .finally(() => { if (queue.get(key) === job) queue.delete(key); });
+      queue.set(key, job);
       jobs.push(job);
     }
     return { done: Promise.all(jobs) };

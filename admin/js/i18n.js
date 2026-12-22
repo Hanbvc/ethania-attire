@@ -50,7 +50,7 @@
     'Coba lagi': 'Try again',
     'Hanya pemilik dan editor yang boleh mengatur WhatsApp.': 'Only owners and editors can manage WhatsApp.',
     'Hanya pemilik yang boleh melepas nomor WhatsApp.': 'Only the owner can unlink the WhatsApp number.',
-    'Nomor WhatsApp yang diisi di sini bisa bertanya ke AI Agent lewat chat ke nomor Ethania. Nomor lain tidak dibalas.': 'WhatsApp numbers entered here can ask the AI Agent by chatting the Ethania number. Other numbers get no reply.',
+    'Nomor WhatsApp yang diisi di sini bisa bertanya ke AI Agent lewat chat ke nomor Ethania atau tag di grup. Nomor lain tidak dibalas.': 'WhatsApp numbers entered here can ask the AI Agent by chatting the Ethania number or tagging it in a group. Other numbers get no reply.',
     'Nomor WhatsApp, mis. 0812…': 'WhatsApp number, e.g. 0812…',
     'Nomor WhatsApp disimpan': 'WhatsApp number saved',
     'Nomor WhatsApp': 'WhatsApp number',

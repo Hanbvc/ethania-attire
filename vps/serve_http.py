@@ -4,7 +4,7 @@ Server aslinya hanya stdio (untuk Claude Desktop). Skrip ini memakai objek `mcp`
 whatsapp-mcp-server/main.py, lalu menyajikannya sebagai MCP Streamable HTTP di /mcp, dilindungi
 token Bearer. Hanya untuk 127.0.0.1 di VPS — lihat README.md.
 
-Selain /mcp, ada /inbox (pesan pribadi yang baru masuk, untuk balasan WhatsApp admin), /link (status + QR) dan /link/start|cancel|logout untuk menautkan nomor dari
+Selain /mcp, ada /inbox (chat pribadi & tag grup yang baru masuk, untuk balasan WhatsApp admin), /link (status + QR) dan /link/start|cancel|logout untuk menautkan nomor dari
 Pengaturan dashboard; semuanya diteruskan ke whatsapp-bridge di mesin yang sama.
 
 Env:
@@ -17,6 +17,7 @@ Butuh paket mcp 1.x versi baru (>=1.12,<2): `uv add "mcp[cli]>=1.12,<2" uvicorn`
 """
 import hmac
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime
@@ -66,10 +67,11 @@ STORE = os.path.join(os.environ["WA_MCP_DIR"], "..", "whatsapp-bridge", "store")
 
 
 def read_inbox(store, after=None, limit=50):
-    """Pesan teks pribadi dari orang lain setelah posisi `after`, dengan nomor pengirim yang sudah dipastikan.
+    """Pesan teks untuk kita setelah posisi `after`: chat pribadi, dan pesan grup yang men-tag nomor ini.
 
     after=None hanya mengembalikan posisi terakhir, supaya pesan lama tidak ikut dijawab.
-    Chat pribadi memakai ID tersamar (@lid); nomor aslinya diambil dari tabel pemetaan milik WhatsApp.
+    Pengirim memakai ID tersamar (@lid); nomor aslinya diambil dari tabel pemetaan milik WhatsApp.
+    Pesan grup tanpa tag tidak pernah keluar dari sini. `group` berisi ID grup (None untuk chat pribadi).
     """
     def open_db(name):
         return sqlite3.connect("file:" + os.path.abspath(os.path.join(store, name)) + "?mode=ro", uri=True, timeout=5)
@@ -80,22 +82,42 @@ def read_inbox(store, after=None, limit=50):
         if after is None or after > last:
             return {"cursor": last, "messages": []}
         rows = messages.execute(
-            "SELECT rowid, id, chat_jid, content, timestamp, is_from_me FROM messages WHERE rowid > ? ORDER BY rowid LIMIT ?",
+            "SELECT rowid, id, chat_jid, sender, content, timestamp, is_from_me FROM messages WHERE rowid > ? ORDER BY rowid LIMIT ?",
             (after, limit),
         ).fetchall()
+
+        def plain(jid):
+            return (jid or "").split("@")[0].split(":")[0]
+
+        def phone_of_lid(lid):
+            found = ids.execute("SELECT pn FROM whatsmeow_lid_map WHERE lid = ?", (lid,)).fetchone()
+            return found[0] if found else ""
+
+        # tag di grup tertulis "@<nomor atau lid kita>" di teks pesan
+        own = [plain(v) for row in ids.execute("SELECT jid, lid FROM whatsmeow_device") for v in row if plain(v)]
+        tag = re.compile("@(?:" + "|".join(map(re.escape, own)) + r")(?!\d)") if own else None
+
         out, cursor = [], after
-        for rowid, msg_id, chat, content, stamp, from_me in rows:
+        for rowid, msg_id, chat, sender, content, stamp, from_me in rows:
             cursor = rowid
-            user, _, server = (chat or "").partition("@")
-            if from_me or not content or server not in ("lid", "s.whatsapp.net"):
+            server = (chat or "").partition("@")[2]
+            if from_me or not content:
                 continue
-            user = user.split(":")[0]
-            if server == "lid":
-                found = ids.execute("SELECT pn FROM whatsmeow_lid_map WHERE lid = ?", (user,)).fetchone()
-                user = found[0] if found else ""
-            if user:
+            group = None
+            if server == "s.whatsapp.net":
+                phone = plain(chat)
+            elif server == "lid":
+                phone = phone_of_lid(plain(chat))
+            elif server == "g.us" and tag and tag.search(content):
+                group = chat
+                content = tag.sub("", content).strip()
+                # pengirim yang tidak bisa dipastikan nomornya dilewati
+                phone = phone_of_lid(plain(sender))
+            else:
+                continue
+            if phone and content:
                 ts = datetime.fromisoformat(str(stamp)).timestamp()
-                out.append({"id": msg_id, "phone": user, "text": content, "ts": ts})
+                out.append({"id": msg_id, "phone": phone, "group": group, "text": content, "ts": ts})
         return {"cursor": cursor, "messages": out}
     finally:
         messages.close()
