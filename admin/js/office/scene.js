@@ -100,8 +100,8 @@ export class OfficeScene {
     /** Bola yang dilontarkan mesin di lapangan tenis (lihat buildWorld dan breathe). */
     tennis = null;
     steam = [];
-    /** Oyen, kucing butik yang manja (lihat addPet). */
-    pet = null;
+    /** Kucing butik yang manja: Oyen, Mochi, Cimol (lihat addPet). */
+    pets = [];
     ray = new Raycaster();
     ndc = new Vector2();
     ring;
@@ -454,8 +454,9 @@ export class OfficeScene {
         for (const a of this.agents.values())
             if (a.sayTimer)
                 clearTimeout(a.sayTimer);
-        if (this.pet?.timer)
-            clearTimeout(this.pet.timer);
+        for (const c of this.pets)
+            if (c.timer)
+                clearTimeout(c.timer);
         this.controls.dispose();
         for (const m of this.mats.values())
             m.dispose();
@@ -530,8 +531,8 @@ export class OfficeScene {
             this.toggleLamp(hit.lamp);
             return;
         }
-        if (hit?.pet) {
-            this.meow();
+        if (hit?.pet !== undefined) {
+            this.meow(this.pets[hit.pet]);
             return;
         }
         const a = hit?.agent ? this.agents.get(hit.agent) : undefined;
@@ -644,12 +645,14 @@ export class OfficeScene {
             if (this.step(a, dt))
                 moving = true;
         }
-        if (this.reduced || nap)
-            this.petHome(); // kantor diam: Oyen pulang tidur
-        else
-            this.thinkPet();
-        if (this.stepPet(dt))
-            moving = true;
+        for (const c of this.pets) {
+            if (this.reduced || nap)
+                this.petHome(c); // kantor diam: kucing pulang tidur
+            else
+                this.thinkPet(c);
+            if (this.stepPet(c, dt))
+                moving = true;
+        }
         if (!this.reduced)
             this.breathe(dt);
         for (const g of this.glow) {
@@ -1094,12 +1097,11 @@ export class OfficeScene {
             }
             p.a.label.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
         }
-        const c = this.pet;
-        if (c) {
+        for (const c of this.pets) {
             const on = this.time < c.sayUntil;
             c.label.style.display = on ? '' : 'none';
             if (on) {
-                v.set(c.root.position.x, c.root.position.y + 0.62, c.root.position.z).project(this.camera);
+                v.set(c.root.position.x, c.root.position.y + c.tall, c.root.position.z).project(this.camera);
                 c.label.style.transform = `translate(${(((v.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - v.y) / 2) * h).toFixed(1)}px) translate(-50%, -100%)`;
             }
         }
@@ -1665,18 +1667,17 @@ export class OfficeScene {
             this.box(s, w - 0.24, 0.022, d - 0.24, color, x, 0.03, z, false);
         };
 
-        // ---- Pesanan & Jadwal: 2 meja, lemari pesanan, kalender dinding, meja kemas.
+        // ---- Pesanan & Jadwal: meja Sekar, lemari pesanan, kalender dinding, meja kemas, dan pojok kucing Mochi.
         desk(-4.4, -4.1, 'pesanan', '#f08aa8');
-        desk(-8.2, -4.1, 'jadwal', '#6fa8e8');
         cabinet(-2.42, -2.1, BURGUNDY, '#a8405c', -Math.PI / 2);
         cabinet(-2.42, -3.1, BURGUNDY, '#a8405c', -Math.PI / 2);
         gift(-2.42, 1.29, -2.1, 0.3, '#fbf1e4');
         gift(-2.42, 1.29, -3.15, 0.26, '#e08aa3', '#fbf6ee');
-        // Kalender dinding: tanggal yang terisi berpendar saat Laras bekerja.
+        // Kalender dinding: tanggal yang terisi berpendar saat Sekar bekerja.
         this.box(s, 0.08, 1.05, 2.0, '#b08a45', -9.83, 0.45, -1.7, false);
         this.box(s, 0.06, 0.95, 1.9, '#fbf6ee', -9.8, 0.5, -1.7, false);
         this.box(s, 0.03, 0.16, 1.9, BURGUNDY, -9.76, 1.29, -1.7, false);
-        const day = glowMat('#f2c94c', 'jadwal');
+        const day = glowMat('#f2c94c', 'pesanan');
         const booked = new Set([1, 3, 7, 8, 12]);
         for (let r = 0; r < 3; r++) {
             for (let c = 0; c < 5; c++) this.box(s, 0.03, 0.2, 0.28, booked.has(r * 5 + c) ? day : '#ece3d3', -9.76, 0.58 + r * 0.235, -2.42 + c * 0.36, false);
@@ -1722,18 +1723,17 @@ export class OfficeScene {
         floorLamp(3.45, -5.35);
         plant(2.3, -0.45, 0.9);
 
-        // ---- Keuangan: 2 meja, lemari arsip, mesin cetak, brankas.
+        // ---- Keuangan: meja Ratna, lemari arsip, mesin cetak, brankas, dan pojok kucing Cimol.
         desk(5.6, -4.1, 'keuangan', '#b79be0');
-        desk(8.5, -4.1, 'berkas', '#f0b35a');
         cabinet(4.42, -1.8, '#5b4636', '#7a614c', Math.PI / 2);
         cabinet(4.42, -2.8, '#5b4636', '#7a614c', Math.PI / 2);
         vase(4.42, 1.29, -2.3, KEBAYA[4], 1.2);
-        // Mesin cetak laporan (Bima): lampunya berpendar dan kertas keluar di depannya.
+        // Mesin cetak laporan (Ratna): lampunya berpendar dan kertas keluar di depannya.
         this.box(s, 0.8, 0.5, 0.8, '#5b4636', 9.4, 0, -1.1);
         this.box(s, 0.74, 0.4, 0.72, '#f1ece3', 9.4, 0.5, -1.1);
         this.box(s, 0.5, 0.04, 0.5, '#d9d2c5', 9.4, 0.9, -1.1, false);
         this.box(s, 0.34, 0.02, 0.44, '#ffffff', 8.92, 0.6, -1.1, false);
-        this.box(s, 0.02, 0.06, 0.3, glowMat('#f0b35a', 'berkas'), 9.02, 0.76, -1.1, false);
+        this.box(s, 0.02, 0.06, 0.3, glowMat('#f0b35a', 'keuangan'), 9.02, 0.76, -1.1, false);
         this.box(s, 0.3, 0.06, 0.4, '#ffffff', 9.4, 0.92, -1.1, false);
         rug(2.4, 1.5, '#e3cfee', 7, -2.2);
         plant(9.5, -5.45, 0.8);
@@ -1816,7 +1816,41 @@ export class OfficeScene {
         this.box(s, 0.6, 1.42, 0.06, BURGUNDY, -9.5, 0.24, 4.98);
         plant(-3.6, 0.6, 0.8);
         floorLamp(-4.5, 0.55);
-        this.addPet(-7.5, 0.42, 1.02);
+        // ---- Tiga kucing butik: Oyen di sofa fitting, Mochi dan Cimol (gemoy) di kasurnya masing-masing.
+        const catBed = (x, z, color) => {
+            for (const [r, h, y, c] of [[0.46, 0.07, 0.02, GOLD_L], [0.4, 0.09, 0.05, color], [0.3, 0.02, 0.13, '#fff8ec']]) {
+                const m = new Mesh(this.geo.disc, this.mat(c));
+                m.scale.set(r, h, r);
+                m.position.set(x, y + h / 2, z);
+                m.receiveShadow = true;
+                s.add(m);
+            }
+        };
+        catBed(-8.2, -4.7, '#f7c6d3');
+        // Tiang garukan dan bola benang Mochi.
+        this.box(s, 0.5, 0.05, 0.5, GOLD_L, -9.25, 0.02, -5.3, false);
+        this.box(s, 0.14, 0.78, 0.14, '#e3cfa6', -9.25, 0.07, -5.3);
+        this.box(s, 0.44, 0.06, 0.44, '#f7c6d3', -9.25, 0.85, -5.3);
+        for (const [x, z, c, k] of [[-7.35, -5.2, BURGUNDY, 0.1], [-7.05, -4.95, '#e6ef5a', 0.06]]) {
+            const yarn = new Mesh(this.geo.leaf, this.mat(c));
+            yarn.scale.setScalar(k);
+            yarn.position.set(x, 0.03 + k, z);
+            yarn.castShadow = true;
+            s.add(yarn);
+        }
+        catBed(8.5, -4.7, '#cfe3d4');
+        // Mangkuk makan dan minum Cimol.
+        for (const [x, c] of [[7.55, '#b9824f'], [7.92, '#b5dcf2']]) {
+            for (const [r, h, y, col] of [[0.13, 0.07, 0.02, GOLD], [0.1, 0.02, 0.085, c]]) {
+                const m = new Mesh(this.geo.disc, this.mat(col));
+                m.scale.set(r, h, r);
+                m.position.set(x, y + h / 2, -5.4);
+                s.add(m);
+            }
+        }
+        this.addPet(-7.5, 0.42, 1.02, { name: 'Oyen' });
+        this.addPet(-8.2, 0.14, -4.7, { name: 'Mochi', body: '#fffaf2', stripe: '#f1dfc8', white: '#ffffff', collar: '#e08aa3', size: [1.5, 1.24, 1.14], yaw: 0.5, floor: [-8.2, 0, -3.8], wake: 13, speed: 1.6, nap: [18, 32] });
+        this.addPet(8.5, 0.14, -4.7, { name: 'Cimol', body: '#a3a8b3', stripe: '#7b808c', white: '#f6f6f6', collar: GOLD, bell: BURGUNDY, size: [1.36, 1.18, 1.1], yaw: -0.5, floor: [8.5, 0, -3.8], wake: 22, speed: 1.8, nap: [16, 28] });
 
         // ---- Layanan Pelanggan: meja Melati, layar chat WhatsApp, lemari aksesori, pojok teh melati.
         desk(6.6, 3.4, 'layanan', '#4fd18b');
@@ -2022,18 +2056,22 @@ export class OfficeScene {
         this.box(s, 0.9, 0.1, 0.16, '#5b4636', 12.6, 2.6, 8.4);
         lamp(12.25, 2.3, 8.4, 20, 14, [0.34, 0.1, 0.24, 12.25, 2.5, 8.4], [1.3, 2.8, 0.7, 0]);
     }
-    /** Oyen, kucing oranye yang manja: tidur di sofa, lalu bangun mengikuti salah satu agen, menggesek-gesek minta dielus,
-        berguling, dan ikut berjalan kalau agennya pergi bekerja. Diklik = mengeong dan melompat kecil. */
-    addPet(x, y, z) {
+    /** Kucing butik yang manja: tidur di tempatnya (x, y, z), lalu bangun mengikuti salah satu agen, menggesek-gesek minta
+        dielus, berguling, dan ikut berjalan kalau agennya pergi bekerja. Diklik = mengeong dan melompat kecil.
+        `o`: nama, warna (body/stripe/white/collar/bell), `size` = pengali lebar-tinggi-panjang (kucing gemoy lebih bulat),
+        `floor` = titik turun di lantai, `wake` = detik sebelum bangun pertama, `speed`, `nap` = lama tidur [min, maks]. */
+    addPet(x, y, z, o = {}) {
+        const yaw0 = o.yaw ?? 0.6;
         const root = new Group();
         root.position.set(x, y, z);
-        root.rotation.y = 0.6;
+        root.rotation.y = yaw0;
         this.scene.add(root);
         const rig = new Group(); // badan menghadap +z; berguling = berputar di sumbu ini
+        if (o.size) rig.scale.set(o.size[0], o.size[1], o.size[2]);
         root.add(rig);
-        const O = '#f0a04b';
-        const D = '#d98433';
-        const W = '#fff3e3';
+        const O = o.body ?? '#f0a04b';
+        const D = o.stripe ?? '#d98433';
+        const W = o.white ?? '#fff3e3';
         this.box(rig, 0.22, 0.17, 0.38, O, 0, 0.1, 0);
         for (const dz of [-0.09, 0.05]) this.box(rig, 0.225, 0.173, 0.05, D, 0, 0.1, dz, false); // belang
         const head = new Group();
@@ -2050,8 +2088,8 @@ export class OfficeScene {
             this.box(head, 0.035, 0.045, 0.052, '#f7c6d3', dx, 0.155, -0.016, false);
             return e;
         });
-        this.box(rig, 0.23, 0.03, 0.045, BURGUNDY, 0, 0.2, 0.14, false); // kalung
-        this.box(rig, 0.045, 0.045, 0.03, GOLD, 0, 0.165, 0.2, false); // lonceng
+        this.box(rig, 0.23, 0.03, 0.045, o.collar ?? BURGUNDY, 0, 0.2, 0.14, false); // kalung
+        this.box(rig, 0.045, 0.045, 0.03, o.bell ?? GOLD, 0, 0.165, 0.2, false); // lonceng
         const legs = [[-0.07, 0.13], [0.07, 0.13], [-0.07, -0.13], [0.07, -0.13]].map(([dx, dz]) => {
             const p = new Group();
             p.position.set(dx, 0.1, dz);
@@ -2068,7 +2106,7 @@ export class OfficeScene {
         const hit = new Mesh(UNIT, this.hitMat);
         hit.scale.set(0.6, 0.6, 0.75);
         hit.position.set(0, 0.25, 0.05);
-        hit.userData.pet = true;
+        hit.userData.pet = this.pets.length;
         root.add(hit);
         this.picks.push(hit);
         const label = document.createElement('div');
@@ -2079,15 +2117,15 @@ export class OfficeScene {
         bubble.className = 'vo3-bubble love';
         label.append(bubble);
         this.labels.appendChild(label);
-        this.pet = {
+        this.pets.push({
+            name: o.name ?? 'Oyen', speed: o.speed ?? 2.3, nap: o.nap ?? [14, 26], yaw0, tall: 0.62 * (o.size ? o.size[1] : 1),
             root, rig, head, legs, tail, ears, eyesOpen, eyesShut, label, bubble, sayUntil: 0, timer: null,
-            home: [x, y, z], floor: [x, 0, z + 0.9], mode: 'nap', onSofa: true, until: 5 + rand(0, 5), target: null, goal: [0, 0], side: 1,
-            path: [], jump: null, yaw: 0.6, phase: 0, tuck: 1, repath: 0, giveUp: 0, rollAt: 0, purrAt: 0, hopAt: -9,
-        };
+            home: [x, y, z], floor: o.floor ?? [x, 0, z + 0.9], mode: 'nap', onSofa: true, until: (o.wake ?? 5) + rand(0, 5), target: null, goal: [0, 0], side: 1,
+            path: [], jump: null, yaw: yaw0, phase: 0, tuck: 1, repath: 0, giveUp: 0, rollAt: 0, purrAt: 0, hopAt: -9,
+        });
     }
-    /** Balon kecil di atas Oyen. */
-    petSay(text, ms = 2200) {
-        const c = this.pet;
+    /** Balon kecil di atas kucing `c`. */
+    petSay(c, text, ms = 2200) {
         c.bubble.textContent = text;
         c.sayUntil = this.time + ms / 1000;
         if (c.timer) clearTimeout(c.timer);
@@ -2095,25 +2133,22 @@ export class OfficeScene {
         this.stale = true;
     }
     /** Oyen diklik: melompat kecil dan mengeong; kalau sedang tidur, bangun lalu mencari yang mau mengelus. */
-    meow() {
-        const c = this.pet;
+    meow(c) {
         if (!c) return;
-        const says = ['Meong~', '♥ Purr… purr…', 'Elus lagi dong ♥', 'Meong? Ada ikan?', 'Gendong aku ♥'];
-        this.petSay(says[Math.floor(Math.random() * says.length)]);
+        const says = ['Meong~', '♥ Purr… purr…', 'Elus lagi dong ♥', 'Meong? Ada ikan?', 'Gendong aku ♥', `Aku ${c.name} ♥`];
+        this.petSay(c, says[Math.floor(Math.random() * says.length)]);
         if (this.reduced) return;
         c.hopAt = this.time;
         if (c.mode === 'nap') c.until = this.time + 0.9;
     }
     /** Lompat pendek (turun dari / naik ke sofa), lalu jalankan `then`. */
-    petJump(to, then) {
-        const c = this.pet;
+    petJump(c, to, then) {
         const p = c.root.position;
         c.path = [];
         c.jump = { from: [p.x, p.y, p.z], to, t0: this.time, dur: 0.5, then };
     }
     /** Jalan ke samping agen `a` (tujuan yang terhalang diganti sel bebas terdekat oleh peta jalan). */
-    petGo(a) {
-        const c = this.pet;
+    petGo(c, a) {
         const p = c.root.position;
         const ax = a.root.position.x;
         const az = a.root.position.z;
@@ -2122,9 +2157,9 @@ export class OfficeScene {
         c.repath = this.time + 1.2;
     }
     /** Pilih agen untuk ditempeli (bukan `skip`, bukan yang belum aktif) dan mulai mengikutinya. */
-    petSeek(skip = null) {
-        const c = this.pet;
-        const all = [...this.agents.values()].filter((a) => a !== skip && a.status !== 'nonaktif');
+    petSeek(c, skip = null) {
+        const taken = new Set(this.pets.filter((p) => p !== c && p.target).map((p) => p.target)); // satu agen, satu kucing
+        const all = [...this.agents.values()].filter((a) => a !== skip && a.status !== 'nonaktif' && !taken.has(a));
         const a = all[Math.floor(Math.random() * all.length)];
         if (!a) {
             c.until = this.time + 10;
@@ -2135,17 +2170,16 @@ export class OfficeScene {
         c.side = Math.random() < 0.5 ? -1 : 1;
         c.giveUp = this.time + 30;
         const start = () => {
-            if (c.mode === 'follow') this.petGo(a);
+            if (c.mode === 'follow') this.petGo(c, a);
         };
         if (c.onSofa) {
             c.onSofa = false;
-            this.petJump(c.floor, start);
+            this.petJump(c, c.floor, start);
         }
         else start();
     }
     /** Pulang ke sofa untuk tidur lagi. */
-    petHome() {
-        const c = this.pet;
+    petHome(c) {
         if (c.onSofa || c.mode === 'home') return;
         const p = c.root.position;
         c.mode = 'home';
@@ -2153,12 +2187,11 @@ export class OfficeScene {
         c.path = this.nav.path([p.x, p.z], [c.floor[0], c.floor[2]]);
     }
     /** Keputusan Oyen tiap frame (tidak dipanggil saat "kurangi gerakan" atau kantor sedang istirahat). */
-    thinkPet() {
-        const c = this.pet;
+    thinkPet(c) {
         if (!c || c.jump) return;
         const t = this.time;
         if (c.mode === 'nap') {
-            if (t >= c.until) this.petSeek();
+            if (t >= c.until) this.petSeek(c);
             return;
         }
         const a = c.target;
@@ -2172,16 +2205,16 @@ export class OfficeScene {
                 c.until = t + rand(7, 11);
                 c.rollAt = Math.random() < 0.6 ? t + rand(2.5, 4) : 0;
                 c.purrAt = t + rand(2.6, 4);
-                this.petSay(Math.random() < 0.5 ? '♥ Purr… purr…' : 'Meong~ elus dong ♥', 2400);
+                this.petSay(c, Math.random() < 0.5 ? '♥ Purr… purr…' : 'Meong~ elus dong ♥', 2400);
                 if (a.status === 'siaga' && !a.act && !a.path.length && !a.away && !a.guest) {
-                    const says = ['Oyen manja banget', 'Sini, Oyen', 'Nanti ya, Oyen'];
+                    const says = [`${c.name} manja banget`, `Sini, ${c.name}`, `Nanti ya, ${c.name}`];
                     this.startAct(a, 'nod', 1.8);
                     this.speak(a, says[Math.floor(Math.random() * says.length)], 2400, 'idle');
                     a.idleAt = Math.max(a.idleAt, t + rand(6, 10));
                 }
             }
-            else if (t > c.giveUp) this.petHome();
-            else if (t >= c.repath && (!c.path.length || Math.hypot(a.root.position.x - c.goal[0], a.root.position.z - c.goal[1]) > 0.9)) this.petGo(a);
+            else if (t > c.giveUp) this.petHome(c);
+            else if (t >= c.repath && (!c.path.length || Math.hypot(a.root.position.x - c.goal[0], a.root.position.z - c.goal[1]) > 0.9)) this.petGo(c, a);
             return;
         }
         if (c.mode === 'manja') {
@@ -2189,22 +2222,21 @@ export class OfficeScene {
                 // Agennya pergi bekerja: ikut!
                 c.mode = 'follow';
                 c.giveUp = t + 30;
-                this.petSay('Meong! Tunggu aku', 1800);
-                this.petGo(a);
+                this.petSay(c, 'Meong! Tunggu aku', 1800);
+                this.petGo(c, a);
             }
             else if (t >= c.until) {
-                if (Math.random() < 0.35) this.petHome();
-                else this.petSeek(a);
+                if (Math.random() < 0.35) this.petHome(c);
+                else this.petSeek(c, a);
             }
             else if (t >= c.purrAt) {
                 c.purrAt = t + rand(3, 4.5);
-                this.petSay(['♥', '♥ ♥ ♥', 'Purr…', `Elus aku, ${a.def.nick} ♥`][Math.floor(Math.random() * 4)], 1700);
+                this.petSay(c, ['♥', '♥ ♥ ♥', 'Purr…', `Elus aku, ${a.def.nick} ♥`][Math.floor(Math.random() * 4)], 1700);
             }
         }
     }
     /** Majukan Oyen selama `dt`: lompat, langkah di rute, lalu pose (jalan, bermanja, berguling, tidur). true = sedang bergerak. */
-    stepPet(dt) {
-        const c = this.pet;
+    stepPet(c, dt) {
         if (!c) return false;
         const t = this.time;
         const pos = c.root.position;
@@ -2221,7 +2253,7 @@ export class OfficeScene {
             }
         }
         else if (c.path.length) {
-            let budget = 2.3 * dt;
+            let budget = c.speed * dt;
             while (c.path.length && budget > 0) {
                 const [tx, tz] = c.path[0];
                 const dx = tx - pos.x;
@@ -2243,11 +2275,11 @@ export class OfficeScene {
             c.phase += dt * 15;
             walking = true;
             if (!c.path.length && c.mode === 'home') {
-                this.petJump(c.home, () => {
+                this.petJump(c, c.home, () => {
                     c.mode = 'nap';
                     c.onSofa = true;
-                    c.yaw = 0.6;
-                    c.until = this.time + rand(14, 26);
+                    c.yaw = c.yaw0;
+                    c.until = this.time + rand(c.nap[0], c.nap[1]);
                 });
             }
         }
