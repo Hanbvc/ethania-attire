@@ -1,0 +1,20 @@
+[Unit]
+Description=WhatsApp MCP lewat HTTP lokal (AI Agent Ethania)
+After=whatsapp-bridge.service
+Wants=whatsapp-bridge.service
+
+[Service]
+User=wa
+UMask=0077
+WorkingDirectory=/home/wa/whatsapp-mcp/whatsapp-mcp-server
+Environment=WA_MCP_DIR=/home/wa/whatsapp-mcp/whatsapp-mcp-server PORT=8090
+EnvironmentFile=/etc/ethania/wa.env
+ExecStart=/home/wa/whatsapp-mcp/whatsapp-mcp-server/.venv/bin/python /home/wa/serve_http.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

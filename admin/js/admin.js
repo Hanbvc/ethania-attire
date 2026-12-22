@@ -1154,6 +1154,80 @@
   /* ======================================================================
      PENGATURAN
      ====================================================================== */
+  /* nomor WhatsApp AI Agent: tautkan lewat scan QR (server WhatsApp MCP di VPS) */
+  const WA_ERR = {
+    timeout: 'QR kedaluwarsa sebelum discan. Coba lagi.',
+    outdated: 'Server WhatsApp perlu diperbarui sebelum bisa menautkan nomor.',
+    passkey: 'WhatsApp meminta verifikasi passkey yang belum didukung. Coba lagi dari HP.',
+    failed: 'Nomor gagal ditautkan. Coba lagi.',
+  };
+  let waLast = null;    // status terakhir, supaya kartu tidak berkedip saat halaman digambar ulang
+  let waTimer = 0;
+  function waCard(el) {
+    clearTimeout(waTimer);
+    if (!el) return;
+    const PILL = { connected: ['good', 'Tersambung'], connecting: ['warn', 'Menghubungkan…'], qr: ['warn', 'Menunggu scan'], idle: ['mute', 'Belum tertaut'], off: ['mute', 'Server belum disiapkan'], down: ['crit', 'Server tidak terjangkau'] };
+    const draw = (s) => {
+      const [tone, label] = s ? PILL[s.state] || PILL.down : ['mute', 'Memeriksa…'];
+      const st = s ? s.state : '';
+      let body = '';
+      if (st === 'connected' || (st === 'connecting' && s.phone)) {
+        body = `<div class="wa-num" translate="no"><b>+${esc(s.phone)}</b>${s.name ? `<span>${esc(s.name)}</span>` : ''}</div>
+          <p class="field-note">AI Agent membaca chat dan mengirim pesan dari nomor ini. Setiap pesan tetap butuh persetujuan admin.</p>
+          <div class="btn-row"><button class="btn btn-ghost" type="button" data-wa="logout">Lepas nomor</button></div>`;
+      } else if (st === 'qr') {
+        body = `<div class="wa-link">
+          <img class="wa-qr" src="${esc(s.qr)}" alt="QR untuk menautkan WhatsApp" width="232" height="232">
+          <ol class="wa-steps"><li>Buka WhatsApp di HP dengan nomor Ethania</li><li>Ketuk Setelan, lalu Perangkat tertaut</li><li>Ketuk Tautkan perangkat, lalu scan QR ini</li></ol>
+        </div>
+        <p class="field-note">QR diperbarui otomatis. Jangan bagikan QR ini ke orang lain.</p>
+        <div class="btn-row"><button class="btn btn-ghost" type="button" data-wa="cancel">Tutup QR</button></div>`;
+      } else if (st === 'connecting') {
+        body = '<p class="field-note">Menyiapkan QR…</p>';
+      } else if (st === 'idle') {
+        body = `${WA_ERR[s.error] ? `<p class="wa-err">${ic('alert')}<span>${WA_ERR[s.error]}</span></p>` : ''}
+          <p class="field-note">Tautkan nomor WhatsApp Ethania supaya AI Agent bisa membaca chat dan mengirim pesan.</p>
+          <div class="btn-row"><button class="btn btn-dark" type="button" data-wa="start">${ic('wa')}Hubungkan nomor</button></div>`;
+      } else if (st === 'off') {
+        body = '<p class="field-note">Server WhatsApp di VPS belum disambungkan ke dashboard.</p>';
+      } else if (st) {
+        body = `<p class="field-note">Server WhatsApp di VPS sedang tidak bisa dihubungi.</p>
+          <div class="btn-row"><button class="btn btn-ghost" type="button" data-wa="">${ic('refresh')}Coba lagi</button></div>`;
+      }
+      el.innerHTML = `<header class="card-head"><h2 class="card-title">WhatsApp AI Agent</h2><span class="pill pill-${tone}"><i></i>${label}</span></header>${body}`;
+    };
+    const show = (s) => {
+      const same = waLast && el.firstChild && JSON.stringify({ ...waLast, expires: 0 }) === JSON.stringify({ ...s, expires: 0 });
+      const linked = waLast && waLast.state !== 'connected' && s.state === 'connected' && (waLast.state === 'qr' || waLast.state === 'connecting');
+      waLast = s;
+      if (!same) draw(s);
+      if (linked) toast('Nomor WhatsApp tertaut');
+      clearTimeout(waTimer);
+      // hanya dipantau rapat saat ada yang ditunggu, dan berhenti begitu halaman ditinggalkan
+      if (s.state === 'qr' || s.state === 'connecting') waTimer = setTimeout(load, 2500);
+    };
+    async function load() {
+      if (!el.isConnected) return;
+      let s;
+      try { s = await DB.waLink(); } catch (e) { s = { state: 'down' }; }
+      if (el.isConnected) show(s);
+    }
+    draw(waLast);
+    load();
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-wa]');
+      if (!b) return;
+      const act = b.dataset.wa;
+      if (act === 'logout' && !armed(b, 'Lepas nomor ini?')) return;
+      clearTimeout(waTimer);
+      const s = await run(b, () => DB.waLink(act), act === 'logout' ? (r) => (r.state === 'down' ? 'Memproses…' : 'Nomor WhatsApp dilepas') : null);
+      if (!s || !el.isConnected) return;
+      show(act === 'start' && s.state === 'idle' ? { state: 'idle', error: WA_ERR[s.error] ? s.error : 'failed' } : s);
+      // setelah aksi, server butuh sesaat untuk berganti status (saat lepas nomor ia memulai ulang)
+      if (act === 'logout' || act === 'cancel') { clearTimeout(waTimer); waTimer = setTimeout(load, act === 'logout' ? 6000 : 1200); }
+    });
+  }
+
   function vPengaturan(root) {
     const A = DB.aturan;
     root.innerHTML = `
@@ -1169,6 +1243,7 @@
           </form>
         </section>
         <div class="stack">
+          ${DB.user && DB.user.role === 'owner' ? '<section class="card" id="waCard" aria-live="polite"></section>' : ''}
           <section class="card">
             <header class="card-head"><div><h2 class="card-title">Akun saya</h2><p class="card-sub" id="meLine">&nbsp;</p></div></header>
             <form id="pwForm" class="fields" novalidate>
@@ -1208,6 +1283,7 @@
       el.textContent = me ? `${me.name || 'admin'} · ${me.isOwner ? 'pemilik' : me.canEdit ? 'editor' : 'hanya lihat'}` : ' ';
     });
 
+    waCard($('#waCard'));
     $('#logoutBtn2').addEventListener('click', () => DB.logout());
     $('#pwForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2059,6 +2135,7 @@
     pelanggan: { title: 'Pelanggan', eyebrow: 'CRM', render: vPelanggan },
     keuangan: { title: 'Keuangan', eyebrow: 'Laporan', render: vKeuangan },
     pengaturan: { title: 'Pengaturan', eyebrow: 'Butik', render: vPengaturan },
+    agen: { title: 'AI Agent', eyebrow: 'Asisten', render: (el) => window.EthaniaAgent.mount(el) },
   };
   const view = $('#view');
   let current = null;

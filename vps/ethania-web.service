@@ -1,0 +1,23 @@
+[Unit]
+Description=Ethania API (dashboard + AI Agent)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ethania
+WorkingDirectory=/srv/ethania/current/app
+Environment=NODE_ENV=production PORT=8787
+Environment=WA_MCP_URL=http://127.0.0.1:8090/mcp
+EnvironmentFile=-/etc/ethania/web.env
+EnvironmentFile=/etc/ethania/wa.env
+ExecStart=/opt/node/bin/node server.mjs
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

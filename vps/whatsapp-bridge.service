@@ -1,0 +1,18 @@
+[Unit]
+Description=WhatsApp bridge (Ethania)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=wa
+UMask=0077
+WorkingDirectory=/home/wa/whatsapp-mcp/whatsapp-bridge
+ExecStart=/home/wa/whatsapp-mcp/whatsapp-bridge/whatsapp-bridge
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

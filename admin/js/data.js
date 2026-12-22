@@ -699,6 +699,9 @@
     editUser: (id, ch) => api('PATCH', '/users/' + encodeURIComponent(id), ch),
     removeUser: (id) => api('DELETE', '/users/' + encodeURIComponent(id)),
 
+    /** nomor WhatsApp untuk AI Agent (pemilik): status + QR; aksi: start | cancel | logout */
+    waLink: (aksi) => (aksi ? api('POST', '/whatsapp/' + aksi) : api('GET', '/whatsapp')),
+
     /** seluruh data sebagai objek JSON untuk cadangan */
     exportAll() {
       const dump = (col) => Object.fromEntries(S[col].map((o) => [o.id, toDoc(col, o)]));

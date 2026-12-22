@@ -10,3 +10,4 @@ worker
 .dev.vars
 package.json
 package-lock.json
+vps

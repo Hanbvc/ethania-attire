@@ -12,6 +12,8 @@ css/style.css       Tampilan (warna, font, layout)
 js/katalog.js       ← DATA: kebaya, harga, WA, jam buka, FAQ
 js/ilustrasi.js     Ilustrasi kebaya otomatis (dipakai selama belum ada foto)
 js/app.js           Interaksi (filter, detail, Pilihanku, Style Finder, dll.)
+worker/             API dashboard (Cloudflare Worker) + AI Agent (agent.js)
+vps/                Server VPS: situs, API, dan WhatsApp MCP (panduan di vps/README.md)
 assets/favicon.svg  Ikon tab browser
 images/             Taruh foto kebaya di sini
 ```
@@ -84,6 +86,21 @@ Catatan:
 - Setelah mengubah kode dashboard, jalankan `npx wrangler deploy`. Datanya tetap aman di Neon.
 - Unduh cadangan (CSV/JSON) dari menu Pengaturan minimal sebulan sekali.
 - Dashboard tampil dalam bahasa Inggris. Pesan WhatsApp ke pelanggan, file ekspor, dan data yang diketik admin tetap dalam bahasa aslinya. Kalau menambah teks baru di dashboard, tambahkan juga terjemahannya di `admin/js/i18n.js`.
+
+## AI Agent (menu AI Agent di dashboard)
+
+Asisten chat berbasis Claude (`claude-opus-5-5`). Kemampuannya:
+
+- Menjawab pertanyaan tentang data butik: ringkasan hari ini, pesanan, jadwal ambil/kembali/fitting, ketersediaan kebaya, pelanggan, dan keuangan.
+- Menambah data (pesanan, pembayaran, pengeluaran, kerusakan) dan membuat file unduhan, seperti laporan CSV.
+- Membaca dan mengirim WhatsApp, setelah server WhatsApp tersambung.
+
+**Setiap aksi yang mengubah sesuatu muncul sebagai kartu Setujui / Tolak** dan baru dijalankan setelah admin menyetujuinya. Akun hanya-lihat tidak bisa menyetujui aksi.
+
+- **Kode:** `worker/agent.js` (Worker: memanggil Claude, memanggil server WhatsApp MCP, menyimpan percakapan yang menunggu persetujuan di tabel `agent_runs`) dan `admin/js/agent.js` (tampilan chat dan alat data). Alat data dijalankan di browser memakai fungsi dashboard yang sama, jadi pengecekan bentrok jadwal dan DP selalu konsisten.
+- **Mengaktifkan:** `npx wrangler secret put ANTHROPIC_API_KEY` (buat key di console.anthropic.com). Model dipanggil dengan effort `medium` dan *fallback* bawaan Anthropic bila sebuah permintaan ditolak filter keamanan.
+- **WhatsApp:** berjalan di VPS lewat WhatsApp MCP (lihat `vps/README.md`). Nomor ditautkan pemilik lewat scan QR di Pengaturan. Sebelum itu, AI Agent tetap berjalan tanpa alat WhatsApp.
+- **Riwayat chat:** disimpan di browser masing-masing admin. Tombol **New chat** menghapusnya.
 
 ## Mencoba di komputer
 

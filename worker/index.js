@@ -2,10 +2,12 @@
    ETHANIA ERP — API (Cloudflare Worker + Neon Postgres)
    Login dengan email & kata sandi, sesi cookie HttpOnly, data bersama di
    Neon (Postgres). Hanya /api/* yang lewat sini; file statis dilayani langsung
-   oleh Cloudflare. Rahasia: DATABASE_URL (string koneksi Neon) dan SETUP_CODE.
+   oleh Cloudflare. Rahasia: DATABASE_URL (string koneksi Neon) dan SETUP_CODE;
+   untuk AI Agent: ANTHROPIC_API_KEY, opsional WA_MCP_URL + WA_MCP_TOKEN (lihat agent.js).
    ========================================================================== */
 
 import { neon } from '@neondatabase/serverless';
+import { AGENT_SCHEMA, agentStatus, runAgent, waLink } from './agent.js';
 
 
 /* ---------- akses database ---------- */
@@ -27,6 +29,7 @@ const SCHEMA = [
   `CREATE SEQUENCE IF NOT EXISTS docs_seq`,
   `CREATE TABLE IF NOT EXISTS docs (col text NOT NULL, id text NOT NULL, data jsonb NOT NULL, deleted boolean NOT NULL DEFAULT false, seq bigint NOT NULL, PRIMARY KEY (col, id))`,
   `CREATE INDEX IF NOT EXISTS docs_seq_idx ON docs(seq)`,
+  ...AGENT_SCHEMA,
 ];
 let schemaReady = null;
 function ensureSchema(db) {
@@ -143,7 +146,7 @@ async function noteFail(db, k, att) {
 const UPSERT = `INSERT INTO docs (col, id, data, deleted, seq) VALUES ($1, $2, $3::jsonb, $4, nextval('docs_seq'))
   ON CONFLICT (col, id) DO UPDATE SET data = EXCLUDED.data, deleted = EXCLUDED.deleted, seq = EXCLUDED.seq`;
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = req.method;
@@ -230,6 +233,31 @@ async function handle(req, env) {
       ['DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [user.id, await sha256(t)]],
     ]);
     return json({ ok: true });
+  }
+
+  /* --- AI Agent: status (GET) dan percakapan (POST, jawaban NDJSON bertahap) --- */
+  if (path === '/api/agent') {
+    if (method === 'GET') return json(await agentStatus(env));
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const { readable, writable } = new TransformStream();
+      const w = writable.getWriter();
+      const emit = (e) => w.write(enc.encode(JSON.stringify(e) + '\n')).catch(() => {});
+      const ping = setInterval(() => emit({ type: 'ping' }), 10000); // jaga koneksi saat model berpikir lama
+      const task = runAgent({ env, db, user, canWrite, body, emit })
+        .catch((e) => { console.error('agent error', (e && e.stack) || e); emit({ type: 'error', message: 'Terjadi kesalahan di server.' }); })
+        .finally(() => { clearInterval(ping); w.close().catch(() => {}); });
+      if (ctx) ctx.waitUntil(task);
+      return new Response(readable, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
+    }
+  }
+
+  /* --- nomor WhatsApp AI Agent (hanya pemilik: QR = akses penuh ke WhatsApp) --- */
+  const wm = path.match(/^\/api\/whatsapp(?:\/(start|cancel|logout))?$/);
+  if (wm) {
+    if (user.role !== 'owner') return fail(403, 'forbidden', 'Hanya pemilik yang boleh mengatur WhatsApp.');
+    if (!wm[1] && method === 'GET') return json(await waLink(env));
+    if (wm[1] && method === 'POST') return json(await waLink(env, wm[1]));
   }
 
   /* --- nama tampilan semua pengguna (untuk riwayat) --- */
@@ -334,9 +362,9 @@ async function handle(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     try {
-      return await handle(req, env);
+      return await handle(req, env, ctx);
     } catch (e) {
       if (e && e.status) return fail(e.status, e.code, e.message);
       console.error('api error', (e && e.stack) || e);
