@@ -14,7 +14,7 @@ OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 
 mkdir -p "$OUT"/{site,app,kit}
 cp -R index.html css js images assets admin "$OUT/site/"
-cp -R worker package.json package-lock.json vps/server.mjs "$OUT/app/"
+cp -R worker package.json package-lock.json vps/server.mjs vps/erp-data.mjs "$OUT/app/"
 cp vps/* "$OUT/kit/"
 find "$OUT" -name .DS_Store -delete
 (cd "$OUT/app" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent)

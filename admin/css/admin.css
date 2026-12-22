@@ -2866,7 +2866,8 @@ body.side-collapsed .side .lang-switch button[aria-pressed="true"] { flex: none;
 .side-logout:hover { color: var(--ink); }
 body.side-collapsed .side-logout { display: none; }
 .user-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 4px; }
-.user-list li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.user-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.user-list .u-wa { flex-basis: 100%; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: .84rem; }
 .user-list li:last-child { border-bottom: 0; }
 .user-list .u-name { flex: 1; min-width: 0; display: grid; }
 .user-list .u-name small { color: var(--muted); font-size: .76rem; }

@@ -30,9 +30,12 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS docs (col text NOT NULL, id text NOT NULL, data jsonb NOT NULL, deleted boolean NOT NULL DEFAULT false, seq bigint NOT NULL, PRIMARY KEY (col, id))`,
   `CREATE INDEX IF NOT EXISTS docs_seq_idx ON docs(seq)`,
   ...AGENT_SCHEMA,
+  // nomor WhatsApp akun (format 62…): hanya nomor ini yang dijawab AI Agent lewat WhatsApp
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS wa_phone text`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS users_wa_phone_idx ON users(wa_phone) WHERE wa_phone IS NOT NULL`,
 ];
 let schemaReady = null;
-function ensureSchema(db) {
+export function ensureSchema(db) {
   if (!schemaReady) {
     schemaReady = db.tx(SCHEMA.map((s) => [s])).catch(async () => {
       // dua permintaan pertama bisa saling bentrok saat membuat tabel; coba sekali lagi
@@ -114,6 +117,14 @@ async function startSession(db, userId) {
 }
 
 /* ---------- validasi ---------- */
+/** Nomor WhatsApp → format internasional tanpa "+" (0812… → 62812…). '' = kosongkan, null = tidak valid. */
+export function normWaPhone(value) {
+  let d = String(value || '').replace(/\D/g, '');
+  if (!d) return String(value || '').trim() ? null : '';
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return d.length >= 10 && d.length <= 15 ? d : null;
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function checkNewUser(b) {
   const email = String(b.email || '').trim().toLowerCase();
@@ -145,6 +156,19 @@ async function noteFail(db, k, att) {
 /* ---------- dokumen ---------- */
 const UPSERT = `INSERT INTO docs (col, id, data, deleted, seq) VALUES ($1, $2, $3::jsonb, $4, nextval('docs_seq'))
   ON CONFLICT (col, id) DO UPDATE SET data = EXCLUDED.data, deleted = EXCLUDED.deleted, seq = EXCLUDED.seq`;
+
+/** Dokumen yang berubah sejak `since`, dikelompokkan per koleksi. */
+export async function syncDocs(db, since) {
+  const rows = await db.all('SELECT col, id, data, deleted, seq FROM docs WHERE seq > $1 ORDER BY seq LIMIT 3000', [since]);
+  const cols = {};
+  let seq = since;
+  for (const r of rows) {
+    const c = (cols[r.col] ||= { set: [], del: [] });
+    if (r.deleted) c.del.push(r.id); else c.set.push([r.id, r.data]);
+    seq = Math.max(seq, Number(r.seq));
+  }
+  return { seq, more: rows.length === 3000, cols };
+}
 
 async function handle(req, env, ctx) {
   const url = new URL(req.url);
@@ -252,10 +276,11 @@ async function handle(req, env, ctx) {
     }
   }
 
-  /* --- nomor WhatsApp AI Agent (hanya pemilik: QR = akses penuh ke WhatsApp) --- */
+  /* --- nomor WhatsApp AI Agent: pemilik & editor boleh menautkan, hanya pemilik yang boleh melepas --- */
   const wm = path.match(/^\/api\/whatsapp(?:\/(start|cancel|logout))?$/);
   if (wm) {
-    if (user.role !== 'owner') return fail(403, 'forbidden', 'Hanya pemilik yang boleh mengatur WhatsApp.');
+    if (!canWrite) return fail(403, 'forbidden', 'Hanya pemilik dan editor yang boleh mengatur WhatsApp.');
+    if (wm[1] === 'logout' && user.role !== 'owner') return fail(403, 'forbidden', 'Hanya pemilik yang boleh melepas nomor WhatsApp.');
     if (!wm[1] && method === 'GET') return json(await waLink(env));
     if (wm[1] && method === 'POST') return json(await waLink(env, wm[1]));
   }
@@ -269,7 +294,7 @@ async function handle(req, env, ctx) {
   if (path === '/api/users') {
     if (user.role !== 'owner') return fail(403, 'forbidden', 'Hanya pemilik yang boleh mengelola pengguna.');
     if (method === 'GET') {
-      const rows = await db.all('SELECT id, email, name, role, created_at FROM users ORDER BY created_at');
+      const rows = await db.all('SELECT id, email, name, role, wa_phone, created_at FROM users ORDER BY created_at');
       return json({ users: rows.map((r) => ({ ...r, created_at: Number(r.created_at) })) });
     }
     if (method === 'POST') {
@@ -307,6 +332,12 @@ async function handle(req, env, ctx) {
         stmts.push(['UPDATE users SET pass_hash = $1 WHERE id = $2', [await hashPassword(v.password), target.id]]);
         stmts.push(['DELETE FROM sessions WHERE user_id = $1', [target.id]]);
       }
+      if (b.waPhone !== undefined) {
+        const phone = normWaPhone(b.waPhone);
+        if (phone === null) return fail(400, 'invalid', 'Nomor WhatsApp tidak valid.');
+        if (phone && await db.one('SELECT 1 FROM users WHERE wa_phone = $1 AND id <> $2', [phone, target.id])) return fail(409, 'exists', 'Nomor WhatsApp sudah dipakai akun lain.');
+        stmts.push(['UPDATE users SET wa_phone = $1 WHERE id = $2', [phone || null, target.id]]);
+      }
       if (stmts.length) await db.tx(stmts);
       return json({ ok: true });
     }
@@ -314,16 +345,7 @@ async function handle(req, env, ctx) {
 
   /* --- sinkronisasi dokumen --- */
   if (path === '/api/sync' && method === 'GET') {
-    const since = Math.max(0, +url.searchParams.get('since') || 0);
-    const rows = await db.all('SELECT col, id, data, deleted, seq FROM docs WHERE seq > $1 ORDER BY seq LIMIT 3000', [since]);
-    const cols = {};
-    let seq = since;
-    for (const r of rows) {
-      const c = (cols[r.col] ||= { set: [], del: [] });
-      if (r.deleted) c.del.push(r.id); else c.set.push([r.id, r.data]);
-      seq = Math.max(seq, Number(r.seq));
-    }
-    return json({ seq, more: rows.length === 3000, cols });
+    return json(await syncDocs(db, Math.max(0, +url.searchParams.get('since') || 0)));
   }
 
   const dm = path.match(/^\/api\/docs\/(\w+)\/([\w.-]{1,64})$/);

@@ -20,7 +20,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 
-const MODEL = 'claude-opus-5-5';
+export const MODEL = 'claude-opus-5-5';
 const MAX_STEPS = 14;               // putaran model ↔ alat per pertanyaan
 const MAX_RESULT = 20000;           // karakter per hasil alat
 const MAX_HISTORY = 24;             // giliran riwayat teks yang dikirim ulang
@@ -32,7 +32,7 @@ export const AGENT_SCHEMA = [
 
 /* ---------- alat yang dijalankan di browser ---------- */
 const TGL = { type: 'string', description: 'Tanggal format YYYY-MM-DD' };
-const CLIENT_TOOLS = [
+export const CLIENT_TOOLS = [
   {
     name: 'ringkasan', write: false,
     description: 'Ringkasan bisnis hari ini: jumlah pesanan per status, jadwal ambil/kembali/fitting hari ini, omzet & uang masuk bulan ini, sisa tagihan, status unit kebaya.',
@@ -148,7 +148,7 @@ const WA_TOOLS = {
 const WA_PREFIX = 'wa_';
 
 /** Klien MCP (Streamable HTTP) minimal: initialize → tools/list → tools/call. */
-function mcpClient(url, token) {
+export function mcpClient(url, token) {
   let session = null;
   let seq = 0;
   async function rpc(method, params, notify = false) {
@@ -186,7 +186,7 @@ function mcpClient(url, token) {
   };
 }
 
-function mcpText(result) {
+export function mcpText(result) {
   const parts = (result && result.content) || [];
   const text = parts.map((p) => (p.type === 'text' ? p.text : `[${p.type}]`)).join('\n');
   return { text: text || JSON.stringify(result ?? null), isError: !!(result && result.isError) };
@@ -209,7 +209,7 @@ Cara kerja:
 const clip = (s, n) => (s.length > n ? s.slice(0, n) + `\n…(dipotong, ${s.length - n} karakter lagi)` : s);
 const textOf = (content) => content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
 
-function friendlyError(e) {
+export function friendlyError(e) {
   if (e instanceof Anthropic.AuthenticationError) return 'API key Claude tidak valid. Periksa secret ANTHROPIC_API_KEY.';
   if (e instanceof Anthropic.RateLimitError) return 'Terlalu banyak permintaan ke Claude. Coba lagi sebentar lagi.';
   if (e instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(e.message)) return 'Saldo/kredit Anthropic API habis. Isi ulang di console.anthropic.com.';

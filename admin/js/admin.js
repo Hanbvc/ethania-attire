@@ -1174,7 +1174,7 @@
       if (st === 'connected' || (st === 'connecting' && s.phone)) {
         body = `<div class="wa-num" translate="no"><b>+${esc(s.phone)}</b>${s.name ? `<span>${esc(s.name)}</span>` : ''}</div>
           <p class="field-note">AI Agent membaca chat dan mengirim pesan dari nomor ini. Setiap pesan tetap butuh persetujuan admin.</p>
-          <div class="btn-row"><button class="btn btn-ghost" type="button" data-wa="logout">Lepas nomor</button></div>`;
+          ${DB.user && DB.user.role === 'owner' ? '<div class="btn-row"><button class="btn btn-ghost" type="button" data-wa="logout">Lepas nomor</button></div>' : ''}`;
       } else if (st === 'qr') {
         body = `<div class="wa-link">
           <img class="wa-qr" src="${esc(s.qr)}" alt="QR untuk menautkan WhatsApp" width="232" height="232">
@@ -1243,7 +1243,7 @@
           </form>
         </section>
         <div class="stack">
-          ${DB.user && DB.user.role === 'owner' ? '<section class="card" id="waCard" aria-live="polite"></section>' : ''}
+          ${DB.user && (DB.user.role === 'owner' || DB.user.role === 'editor') ? '<section class="card" id="waCard" aria-live="polite"></section>' : ''}
           <section class="card">
             <header class="card-head"><div><h2 class="card-title">Akun saya</h2><p class="card-sub" id="meLine">&nbsp;</p></div></header>
             <form id="pwForm" class="fields" novalidate>
@@ -1254,6 +1254,7 @@
           </section>
           ${DB.user && DB.user.role === 'owner' ? `<section class="card" id="usersCard">
             <header class="card-head"><h2 class="card-title">Pengguna</h2></header>
+            <p class="field-note">Nomor WhatsApp yang diisi di sini bisa bertanya ke AI Agent lewat chat ke nomor Ethania. Nomor lain tidak dibalas.</p>
             <ul class="user-list" id="userList"></ul>
             <form id="userForm" class="fields" novalidate>
               <label class="field"><span>Email</span><input name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
@@ -1304,6 +1305,7 @@
           : `<select data-user-role aria-label="Peran"><option value="editor" ${u.role === 'editor' ? 'selected' : ''}>Editor</option><option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Hanya lihat</option></select>
              <button class="btn btn-ghost btn-sm" type="button" data-user-reset>Reset sandi</button>
              <button class="icon-btn icon-btn-del" type="button" data-user-del aria-label="Hapus pengguna" title="Hapus">${ic('close')}</button>`}
+        <input class="u-wa" data-user-wa type="tel" inputmode="tel" autocomplete="off" aria-label="Nomor WhatsApp" placeholder="Nomor WhatsApp, mis. 0812…" value="${esc(u.wa_phone || '')}" data-old="${esc(u.wa_phone || '')}">
       </li>`).join('');
     }
     drawUsers();
@@ -1313,7 +1315,14 @@
       const ok = await run(e.submitter || f.querySelector('[type=submit]'), () => DB.addUser({ email: f.email.value, password: f.password.value, role: f.role.value }), 'Pengguna ditambahkan');
       if (ok) { f.reset(); drawUsers(); }
     });
-    $('#userList')?.addEventListener('change', (e) => {
+    $('#userList')?.addEventListener('change', async (e) => {
+      const wa = e.target.closest('[data-user-wa]');
+      if (wa) {
+        const value = wa.value.trim();
+        const ok = await run(wa, () => DB.editUser(wa.closest('li').dataset.uidRow, { waPhone: value }), value ? 'Nomor WhatsApp disimpan' : 'Nomor WhatsApp dihapus');
+        if (ok) drawUsers(); else wa.value = wa.dataset.old;
+        return;
+      }
       const sel = e.target.closest('[data-user-role]');
       if (!sel) return;
       run(sel, () => DB.editUser(sel.closest('li').dataset.uidRow, { role: sel.value }), 'Peran diubah');

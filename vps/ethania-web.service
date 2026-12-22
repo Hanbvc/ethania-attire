@@ -6,7 +6,8 @@ Wants=network-online.target
 [Service]
 User=ethania
 WorkingDirectory=/srv/ethania/current/app
-Environment=NODE_ENV=production PORT=8787
+# TZ: "hari ini" untuk balasan WhatsApp mengikuti WIB
+Environment=NODE_ENV=production PORT=8787 TZ=Asia/Jakarta
 Environment=WA_MCP_URL=http://127.0.0.1:8090/mcp
 EnvironmentFile=-/etc/ethania/web.env
 EnvironmentFile=/etc/ethania/wa.env

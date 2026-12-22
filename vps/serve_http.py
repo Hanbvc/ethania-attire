@@ -4,7 +4,7 @@ Server aslinya hanya stdio (untuk Claude Desktop). Skrip ini memakai objek `mcp`
 whatsapp-mcp-server/main.py, lalu menyajikannya sebagai MCP Streamable HTTP di /mcp, dilindungi
 token Bearer. Hanya untuk 127.0.0.1 di VPS — lihat README.md.
 
-Selain /mcp, ada /link (status + QR) dan /link/start|cancel|logout untuk menautkan nomor dari
+Selain /mcp, ada /inbox (pesan pribadi yang baru masuk, untuk balasan WhatsApp admin), /link (status + QR) dan /link/start|cancel|logout untuk menautkan nomor dari
 Pengaturan dashboard; semuanya diteruskan ke whatsapp-bridge di mesin yang sama.
 
 Env:
@@ -17,7 +17,9 @@ Butuh paket mcp 1.x versi baru (>=1.12,<2): `uv add "mcp[cli]>=1.12,<2" uvicorn`
 """
 import hmac
 import os
+import sqlite3
 import sys
+from datetime import datetime
 
 import httpx
 import uvicorn
@@ -59,6 +61,57 @@ async def link(request):
 
 
 app.router.routes.append(Route("/link", link, methods=["GET"]))
+
+STORE = os.path.join(os.environ["WA_MCP_DIR"], "..", "whatsapp-bridge", "store")
+
+
+def read_inbox(store, after=None, limit=50):
+    """Pesan teks pribadi dari orang lain setelah posisi `after`, dengan nomor pengirim yang sudah dipastikan.
+
+    after=None hanya mengembalikan posisi terakhir, supaya pesan lama tidak ikut dijawab.
+    Chat pribadi memakai ID tersamar (@lid); nomor aslinya diambil dari tabel pemetaan milik WhatsApp.
+    """
+    def open_db(name):
+        return sqlite3.connect("file:" + os.path.abspath(os.path.join(store, name)) + "?mode=ro", uri=True, timeout=5)
+
+    messages, ids = open_db("messages.db"), open_db("whatsapp.db")
+    try:
+        last = messages.execute("SELECT COALESCE(MAX(rowid), 0) FROM messages").fetchone()[0]
+        if after is None or after > last:
+            return {"cursor": last, "messages": []}
+        rows = messages.execute(
+            "SELECT rowid, id, chat_jid, content, timestamp, is_from_me FROM messages WHERE rowid > ? ORDER BY rowid LIMIT ?",
+            (after, limit),
+        ).fetchall()
+        out, cursor = [], after
+        for rowid, msg_id, chat, content, stamp, from_me in rows:
+            cursor = rowid
+            user, _, server = (chat or "").partition("@")
+            if from_me or not content or server not in ("lid", "s.whatsapp.net"):
+                continue
+            user = user.split(":")[0]
+            if server == "lid":
+                found = ids.execute("SELECT pn FROM whatsmeow_lid_map WHERE lid = ?", (user,)).fetchone()
+                user = found[0] if found else ""
+            if user:
+                ts = datetime.fromisoformat(str(stamp)).timestamp()
+                out.append({"id": msg_id, "phone": user, "text": content, "ts": ts})
+        return {"cursor": cursor, "messages": out}
+    finally:
+        messages.close()
+        ids.close()
+
+
+def inbox(request):
+    after = request.query_params.get("after")
+    try:
+        return JSONResponse(read_inbox(STORE, int(after) if after else None))
+    except (sqlite3.Error, ValueError) as e:
+        print("inbox:", e, file=sys.stderr)
+        return JSONResponse({"error": "inbox_unavailable"}, 503)
+
+
+app.router.routes.append(Route("/inbox", inbox, methods=["GET"]))
 for action in ("start", "cancel", "logout"):
     app.router.routes.append(Route(f"/link/{action}", link, methods=["POST"]))
 EXPECTED = ("Bearer " + TOKEN).encode()

@@ -31,7 +31,7 @@ Tersimpan di `/etc/ethania/` (hanya root). Token WhatsApp dibuat otomatis oleh `
 
 ## Menautkan nomor WhatsApp
 
-Masuk dashboard sebagai **pemilik** → **Settings** → **AI Agent WhatsApp** → **Link number**, lalu scan QR dari
+Masuk dashboard sebagai **pemilik** atau **editor** → **Settings** → **AI Agent WhatsApp** → **Link number**, lalu scan QR dari
 WhatsApp → Perangkat tertaut. Pakai nomor khusus Ethania, bukan nomor bot Lula RBC.
 Mengganti nomor: **Unlink number**, lalu tautkan yang baru. Chat nomor lama diarsipkan di
 `/home/wa/whatsapp-mcp/whatsapp-bridge/store/arsip-*.db`, tidak tercampur dengan nomor baru.

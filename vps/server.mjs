@@ -4,7 +4,9 @@
 import http from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import worker from './worker/index.js';
+import worker, { ensureSchema, neonDb, syncDocs } from './worker/index.js';
+import { createWaBot } from './worker/wa-bot.js';
+import { createLoader } from './erp-data.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8787);
@@ -57,6 +59,28 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 60_000;     // batas menerima permintaan, bukan lama jawaban
 server.listen(PORT, HOST, () => console.log(`Ethania API di http://${HOST}:${PORT}`));
+
+// Balasan WhatsApp untuk admin: pantau pesan masuk tiap beberapa detik (database baru disentuh bila ada pesan).
+if (env.DATABASE_URL && env.ANTHROPIC_API_KEY && env.WA_MCP_URL && env.WA_MCP_TOKEN) {
+  const db = neonDb(env.DATABASE_URL);
+  const siteDir = new URL('../site/', import.meta.url);
+  const load = createLoader({ siteDir, sync: (since) => syncDocs(db, since) });
+  const bot = createWaBot({ env, db, loadTools: async (user) => load(user) });
+  let down = false;
+  const loop = async () => {
+    try {
+      await ensureSchema(db);
+      const { done } = await bot.tick();
+      ctx.waitUntil(done);
+      down = false;
+    } catch (e) {
+      if (!down) console.error('wa bot: tidak bisa membaca pesan masuk:', (e && e.message) || e);
+      down = true;
+    }
+    setTimeout(loop, down ? 30_000 : 4000);
+  };
+  loop();
+}
 
 // Saat di-restart: berhenti menerima permintaan baru, beri waktu AI Agent menyelesaikan langkahnya.
 process.on('SIGTERM', async () => {
