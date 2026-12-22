@@ -39,7 +39,7 @@ Saran: foto potret dengan rasio **3:4** (misal 1200×1600 px) dan ukuran file di
 
 ## Dashboard ERP (back office)
 
-Folder `admin/` berisi dashboard ERP untuk operasional butik, dengan palet yang sama dengan website. Buka di `https://afifnashan.site/admin/`. Dashboard memakai login email & kata sandi, dan datanya tersimpan di Neon Postgres lewat API di `worker/` (Cloudflare Worker).
+Folder `admin/` berisi dashboard ERP untuk operasional butik, dengan palet yang sama dengan website. Buka di `https://afifnashan.site/admin/`. Dashboard memakai login email & kata sandi, dan datanya tersimpan di Neon Postgres lewat API di `worker/`, yang berjalan di VPS lewat `vps/server.mjs`.
 
 | Modul | Isi |
 |---|---|
@@ -60,22 +60,23 @@ admin/js/data.js     Koneksi ke API: login, sinkronisasi data tiap 6 detik
 admin/js/charts.js   Grafik ringan tanpa library
 admin/js/i18n.js     Bahasa tampilan: kamus Indonesia → English
 admin/js/admin.js    Semua modul & interaksi
-worker/index.js      API (Cloudflare Worker): login, pengguna, data → Neon
+worker/index.js      API: login, pengguna, data → Neon
 worker/schema.sql    Struktur tabel (dibuat otomatis saat pertama jalan)
 ```
 
 Akun & akses:
 
-- **Akun pertama (pemilik):** buka `/admin/`, isi kode pengaturan (rahasia `SETUP_CODE` di Worker), email, dan kata sandi. Form ini hanya muncul selama belum ada akun sama sekali.
+- **Akun pertama (pemilik):** buka `/admin/`, isi kode pengaturan (rahasia `SETUP_CODE` di VPS), email, dan kata sandi. Form ini hanya muncul selama belum ada akun sama sekali.
 - **Tambah staf:** Pengaturan → Pengguna (khusus pemilik). Peran: **Pemilik** (semua, termasuk kelola pengguna), **Editor** (lihat & ubah data), **Viewer** (hanya lihat).
 - Ganti kata sandi sendiri di Pengaturan → Akun saya. Login dikunci 15 menit setelah 5 kali salah.
 
-Deploy & rahasia:
+Deploy & rahasia (lengkapnya di `vps/README.md`):
 
 ```bash
-npx wrangler deploy                      # upload website + dashboard + API
-npx wrangler secret put DATABASE_URL     # string koneksi Neon (branch production)
-npx wrangler secret put SETUP_CODE       # kode untuk membuat akun pemilik pertama
+vps/deploy.sh                            # upload website + dashboard + API ke VPS
+# di VPS:
+sudo ethania-secret DATABASE_URL         # string koneksi Neon (branch production)
+sudo ethania-secret SETUP_CODE           # kode untuk membuat akun pemilik pertama
 ```
 
 Untuk mencoba API di komputer, buat file `.dev.vars` (tidak ikut git) berisi `SETUP_CODE=...` dan `DATABASE_URL=...` (sebaiknya branch Neon terpisah, bukan production), lalu jalankan `npx wrangler dev`.
@@ -83,7 +84,7 @@ Untuk mencoba API di komputer, buat file `.dev.vars` (tidak ikut git) berisi `SE
 Catatan:
 
 - Katalog awal diambil dari `js/katalog.js`. Setelah itu koleksi dikelola di menu Inventaris: **Tambah koleksi** untuk model baru, dan **Edit** untuk mengubah nama, harga, warna ilustrasi, atau mengarsipkan model. Setiap koleksi adalah **1 pcs dengan ukuran fleksibel (all size)** yang disesuaikan saat fitting, jadi dashboard tidak mencatat ukuran. Perubahan ini tersimpan di database dashboard dan belum otomatis tampil di website publik. Unduh "Katalog (JSON)" di Pengaturan, atau minta Claude menyalinnya ke `js/katalog.js`.
-- Setelah mengubah kode dashboard, jalankan `npx wrangler deploy`. Datanya tetap aman di Neon.
+- Setelah mengubah kode dashboard, jalankan `vps/deploy.sh`. Datanya tetap aman di Neon.
 - Unduh cadangan (CSV/JSON) dari menu Pengaturan minimal sebulan sekali.
 - Dashboard tampil dalam bahasa Inggris. Pesan WhatsApp ke pelanggan, file ekspor, dan data yang diketik admin tetap dalam bahasa aslinya. Kalau menambah teks baru di dashboard, tambahkan juga terjemahannya di `admin/js/i18n.js`.
 
@@ -98,7 +99,7 @@ Asisten chat berbasis Claude (`claude-opus-5-5`). Kemampuannya:
 **Setiap aksi yang mengubah sesuatu muncul sebagai kartu Setujui / Tolak** dan baru dijalankan setelah admin menyetujuinya. Akun hanya-lihat tidak bisa menyetujui aksi.
 
 - **Kode:** `worker/agent.js` (Worker: memanggil Claude, memanggil server WhatsApp MCP, menyimpan percakapan yang menunggu persetujuan di tabel `agent_runs`) dan `admin/js/agent.js` (tampilan chat dan alat data). Alat data dijalankan di browser memakai fungsi dashboard yang sama, jadi pengecekan bentrok jadwal dan DP selalu konsisten.
-- **Mengaktifkan:** `npx wrangler secret put ANTHROPIC_API_KEY` (buat key di console.anthropic.com). Model dipanggil dengan effort `medium` dan *fallback* bawaan Anthropic bila sebuah permintaan ditolak filter keamanan.
+- **Mengaktifkan:** `sudo ethania-secret ANTHROPIC_API_KEY` di VPS (buat key di console.anthropic.com). Model dipanggil dengan effort `medium` dan *fallback* bawaan Anthropic bila sebuah permintaan ditolak filter keamanan.
 - **WhatsApp:** berjalan di VPS lewat WhatsApp MCP (lihat `vps/README.md`). Nomor ditautkan pemilik lewat scan QR di Pengaturan. Sebelum itu, AI Agent tetap berjalan tanpa alat WhatsApp.
 - **Riwayat chat:** disimpan di browser masing-masing admin. Tombol **New chat** menghapusnya.
 
@@ -112,4 +113,4 @@ Setelah itu buka http://localhost:4190.
 
 ## Online
 
-Situs berjalan di Cloudflare Workers (static assets + API) dengan domain `afifnashan.site` dan `www.afifnashan.site`. Deploy ulang dengan `npx wrangler deploy`. Link detail tiap kebaya bisa dibagikan langsung, misalnya `afifnashan.site/#kebaya/KBP-PINK-002`.
+Situs berjalan di VPS (Caddy + Node) dengan domain `afifnashan.site` dan `www.afifnashan.site`; DNS-nya di Cloudflare. Deploy ulang dengan `vps/deploy.sh`. Link detail tiap kebaya bisa dibagikan langsung, misalnya `afifnashan.site/#kebaya/KBP-PINK-002`.

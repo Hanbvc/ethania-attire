@@ -17,8 +17,8 @@ vps/deploy.sh --setup     # pertama kali, atau bila isi folder vps/ berubah
 vps/deploy.sh             # hanya situs + API
 ```
 
-`HOSTS` menentukan domain yang dilayani (default `43-152-67-236.sslip.io`), misalnya:
-`HOSTS="afifnashan.site, www.afifnashan.site" vps/deploy.sh --setup`
+`HOSTS` menentukan domain yang dilayani (default `afifnashan.site, www.afifnashan.site, 43-152-67-236.sslip.io`). Domain diarahkan lewat record A di Cloudflare (DNS only) ke IP VPS. Untuk menggantinya:
+`HOSTS="domain.com, www.domain.com" vps/deploy.sh --setup`
 
 ## Rahasia (diisi langsung di VPS, tidak ditampilkan)
 

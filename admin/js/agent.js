@@ -296,6 +296,8 @@
 
   /** Buka / tutup kartu Command Center. Tertutup: tinggal judulnya, kantor memakai seluruh kanvas. Pilihan diingat. */
   const FOLD = 'ethania-vo-fold';
+  /** Layar lebar: panel melayang di kanan dan gedung digeser ke kiri. Layar sempit: panel jadi lembar di bawah. */
+  const WIDE = matchMedia('(min-width: 1040px)');
   function fold(on, quiet) {
     if (root.classList.contains('folded') === on && !quiet) return;
     root.classList.toggle('folded', on);
@@ -318,6 +320,7 @@
         <div class="vo-host" id="voHost"></div>
         <p class="vo-wait" id="voWait">Menyiapkan butik…</p>
         <div class="vo-top">
+          <button type="button" class="vo-menu" id="voMenu" aria-label="Menu" title="Menu">${ic('menu')}</button>
           <div class="vo-roomnav">
             <button type="button" class="vo-roombtn" id="voRoomBtn" aria-expanded="false" aria-controls="voRooms"><span>Ruangan</span>${CHEV}</button>
             <ul class="vo-rooms" id="voRooms" hidden></ul>
@@ -369,6 +372,8 @@
       input.focus();
     });
     $('#voFold', root).addEventListener('click', () => fold(!root.classList.contains('folded')));
+    // Header halaman disembunyikan di sini, jadi tombol menu sidebar dipindah ke dalam kantor.
+    $('#voMenu', root).addEventListener('click', () => document.getElementById('menuBtn')?.click());
     root.addEventListener('click', (e) => {
       const s = e.target.closest('[data-saran]');
       if (s && !state.busy) { fold(false); ask(s.dataset.saran); return; }
@@ -392,8 +397,9 @@
     });
     state = { history: load(), busy: false };
     renderLog();
-    let folded = false;
-    try { folded = localStorage.getItem(FOLD) === '1'; } catch (e) { /* penyimpanan diblokir */ }
+    // Layar sempit: kartu mulai tertutup supaya kantor terlihat penuh (kecuali pengguna pernah memilih sendiri).
+    let folded = !WIDE.matches;
+    try { const v = localStorage.getItem(FOLD); if (v) folded = v === '1'; } catch (e) { /* penyimpanan diblokir */ }
     fold(folded, true);
     openOffice();
   }
@@ -415,6 +421,7 @@
       + ROOMS.map((r) => `<li><button type="button" data-room="${r.id}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><b translate="no">${AGENTS.filter((a) => a.room === r.id).length}</b></button></li>`).join('');
     AGENTS.forEach((a) => { office.status[a.id] = 'siaga'; });
     renderAgent();
+    renderKpi(); // status server bisa tiba lebih dulu daripada data agen
     try {
       const { OfficeScene } = await import(at('scene.js'));
       office.scene = new OfficeScene($('#voHost', root), {
@@ -432,7 +439,7 @@
     sc.select(null);
     // Panel melayang di kanan (desktop): gedung digeser ke bagian kanvas yang tidak tertutup.
     const side = $('#voSide', root);
-    const inset = (snap) => sc.setInset(getComputedStyle(side).position === 'absolute' && !root.classList.contains('folded') ? side.offsetWidth + 20 : 0, snap);
+    const inset = (snap) => sc.setInset(WIDE.matches && !root.classList.contains('folded') ? side.offsetWidth + 20 : 0, snap);
     office.fit = inset;
     inset(true);
     new ResizeObserver(() => inset(false)).observe(root);
@@ -486,7 +493,7 @@
     el.innerHTML = who ? `<b translate="no">${esc(who)}</b> · <span>${esc(text)}</span>` : `<span>${esc(text)}</span>`;
     $('#voTickAt', root).textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
-  const agentOf = (tool) => (office.mod ? office.mod.agentOf(tool) : { id: 'asisten', nick: 'Nia' });
+  const agentOf = (tool) => (office.mod ? office.mod.agentOf(tool) : { id: 'asisten', nick: 'Jasmine' });
   /** Agen `tool` mulai bekerja: berjalan ke tempat datanya dengan balon `text`; Asisten menunggu hasilnya. */
   function work(tool, text) {
     const a = agentOf(tool);
@@ -507,8 +514,8 @@
       else if (ok === false) sc.say('asisten', 'Maaf, gagal menjawab');
     }
     office.used.clear();
-    if (ok) tick('Jawaban siap', 'Nia');
-    else if (ok === false) tick('Gagal menjawab', 'Nia');
+    if (ok) tick('Jawaban siap', 'Jasmine');
+    else if (ok === false) tick('Gagal menjawab', 'Jasmine');
   }
 
   /** Claude sudah dipasang di server? Belum: semua agen duduk di mejanya berstatus "nonaktif" dan baris LIVE memberi tahu. */
@@ -580,7 +587,7 @@
     save();
     bubble('user', text);
     office.used.clear();
-    tick('Memikirkan perintah…', 'Nia');
+    tick('Memikirkan perintah…', 'Jasmine');
     if (office.scene) office.scene.work('asisten', 'Memikirkan perintah…');
     await converse({ message: text, history });
   }

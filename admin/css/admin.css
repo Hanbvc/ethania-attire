@@ -2897,17 +2897,9 @@ body.side-collapsed .side-logout { display: none; }
 .vo3-canvas:active { cursor: grabbing; }
 .vo3-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .vo3-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; font: 600 11px/1.2 var(--sans); }
-.vo3-tags { pointer-events: auto; display: inline-flex; padding: 0; border: 0; border-radius: 999px; overflow: hidden; font: inherit; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 6px rgba(42, 33, 27, .28); }
-.vo3-tags b { padding: 4px 10px; background: #2a211b; color: #fbf8f3; font-weight: 600; }
-.vo3-tags span { display: none; padding: 4px 10px 4px 0; background: #2a211b; color: rgba(251, 248, 243, .66); }
-.vo3-label.role .vo3-tags span { display: inline; }
-.vo3-tags i { padding: 4px 10px; font-style: normal; background: #efe8de; color: #6b5a4c; }
-.vo3-tags i.siaga { display: none; }
-.vo3-tags i.bekerja { background: #eaf1e6; color: #3a7348; }
-.vo3-tags i.berjalan { background: #e6edf5; color: #4a6a94; }
-.vo3-tags i.tanpa-akses { background: #f7edd6; color: #8a5f0e; }
-.vo3-label.hov .vo3-tags { outline: 2px solid rgba(255, 255, 255, .92); outline-offset: 1px; }
-.vo3-label.sel .vo3-tags { outline: 2px solid #d9bd85; outline-offset: 1px; }
+/* Nama, jabatan, dan status di atas kepala disembunyikan: kantor tampil bersih, hanya balon ucapan yang muncul.
+   Nama dan status agen terlihat di kartunya saat karakternya diklik. */
+.vo3-tags { display: none; }
 .vo3-bubble { max-width: 230px; padding: 5px 11px; border-radius: 12px 12px 12px 4px; border: 1.5px solid #d9bd85; background: #fffdfa; color: #2a211b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 12px rgba(42, 33, 27, .22); }
 .vo3-bubble[hidden] { display: none; }
 .vo3-bubble.love { border-color: #f2a7b8; background: #fff6f8; color: #b5304f; border-radius: 12px; }
@@ -3045,25 +3037,41 @@ body.side-collapsed .side-logout { display: none; }
 .ag-result { font-size: .8rem; color: var(--good); margin-right: auto; }
 .ag-result.bad { color: var(--crit); }
 .vo-side .ag-empty { margin: auto 0 0; max-width: none; text-align: left; }
-.vo-side .ag-saran { display: grid; gap: 6px; }
+.vo-side .ag-saran { display: grid; justify-content: stretch; gap: 6px; }
 .vo-side .ag-chip { border-radius: 14px; background: var(--vg-field); border-color: var(--vg-rim); }
 .vo-side .ag-bot, .vo-side .ag-card { background: var(--vg-bot); border-color: var(--vg-rim); box-shadow: none; }
 .vo-side .ag-msg { max-width: 92%; padding: 10px 13px; border-radius: 16px; font-size: .86rem; }
 .vo-side .ag-card { width: 100%; padding: 12px 14px; }
 .vo-side .ag-kv div { grid-template-columns: 92px 1fr; }
 .vo.busy .ag-chip { pointer-events: none; opacity: .5; }
-/* layar lebar: kantor memenuhi halaman, panel melayang di kanan */
+/* Halaman AI Agent tanpa header: kantor memenuhi seluruh area kerja, semua kontrol melayang di atasnya. */
+.main:has(> .view > .vo) { height: 100vh; height: 100dvh; }
+.main:has(> .view > .vo) > .top { display: none; }
+.view:has(> .vo) { flex: 1; min-height: 0; max-width: none; padding: 0; }
+.vo { display: block; position: relative; height: 100%; min-height: 440px; }
+.vo-stage { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; }
+.vo-top { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.vo-menu { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(42, 33, 27, .9); color: #fbf8f3; pointer-events: auto; transition: background .15s, transform .2s var(--ease-out); }
+.vo-menu:hover { background: rgba(67, 53, 43, .96); }
+.vo-menu:active { transform: scale(.94); }
+.vo-menu .ic { width: 16px; height: 16px; }
+.vo-side { position: absolute; pointer-events: none; }
+.vo-side > * { pointer-events: auto; }
+.vo-agent { flex: none; }
+/* layar lebar: panel melayang di kanan */
 @media (min-width: 1040px) {
-  .view:has(> .vo) { max-width: none; padding: 14px; }
-  .vo { display: block; position: relative; height: calc(100dvh - var(--vo-top, 96px) - 28px); min-height: 560px; }
-  .vo-stage { position: absolute; inset: 0; height: auto; box-shadow: var(--shadow); }
   .vo-top, .vo-ticker { right: calc(var(--vo-side) + 28px); }
-  .vo-side { position: absolute; top: 12px; right: 12px; bottom: 12px; width: var(--vo-side); pointer-events: none; }
-  .vo-side > * { pointer-events: auto; }
+  .vo-side { top: 12px; right: 12px; bottom: 12px; width: var(--vo-side); }
   .vo-panel { min-height: 0; max-height: none; flex: 1 1 0; }
+  .vo.folded .vo-panel { flex: none; }
   .vo-agent { margin-top: auto; }
 }
+/* layar sempit: baris LIVE pindah ke atas, panel menjadi lembar kaca di bawah */
+@media (max-width: 1039px) {
+  .vo-ticker { top: calc(52px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  .vo-side { left: 10px; right: 10px; top: calc(100px + env(safe-area-inset-top, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); justify-content: flex-end; }
+  .vo-panel { flex: 0 1 auto; min-height: 0; max-height: 62dvh; }
+}
 @media (max-width: 760px) {
-  .vo-stage { height: min(56dvh, 420px); }
   .vo-kpi { display: none; }
 }

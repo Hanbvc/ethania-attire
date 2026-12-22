@@ -6,8 +6,8 @@
     "directory": "./",
     "run_worker_first": ["/api/*"]
   },
-  "routes": [
-    { "pattern": "afifnashan.site", "custom_domain": true },
-    { "pattern": "www.afifnashan.site", "custom_domain": true }
-  ]
+  // Domain afifnashan.site sekarang dilayani VPS (vps/deploy.sh). Worker ini tidak lagi dipakai:
+  // jangan pasang lagi "routes" di sini, karena deploy akan menarik domain kembali ke Cloudflare.
+  "workers_dev": false,
+  "preview_urls": false
 }

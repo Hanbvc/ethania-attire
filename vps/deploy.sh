@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS="${VPS:-ubuntu@43.152.67.236}"
 KEY="${KEY:-$HOME/.ssh/ethania_vps}"
-HOSTS="${HOSTS:-43-152-67-236.sslip.io}"
+HOSTS="${HOSTS:-afifnashan.site, www.afifnashan.site, 43-152-67-236.sslip.io}"
 SSH=(ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20)
 REL="$(date +%Y%m%d-%H%M%S)"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT

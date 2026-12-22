@@ -3,7 +3,7 @@
    --------------------------------------------------------------------------
    Dipakai kantor 3D (scene.js) dan panel di halaman AI Agent (../agent.js).
    Lima agen; tiap agen memegang satu kelompok alat di worker/agent.js, dan
-   Asisten (Nia) yang menerima perintah dan merangkum jawabannya.
+   Asisten (Jasmine) yang menerima perintah dan merangkum jawabannya.
    Koordinat: x ke kanan, z ke arah kamera; gedung 20 × 12 (x −10…10, z −6…6).
    ========================================================================== */
 
@@ -21,7 +21,7 @@ export const ROOMS = [
    home = kursi di belakang meja, spot = tempat mengambil data (lemari, papan, rak). Arah hadap dalam radian, 0 = ke kamera. */
 export const AGENTS = [
   {
-    id: 'asisten', nick: 'Nia', name: 'Asisten', room: 'asisten',
+    id: 'asisten', nick: 'Jasmine', name: 'Asisten', room: 'asisten',
     role: 'Menerima perintah, membagi tugas ke tim, lalu merangkum jawabannya',
     tools: ['ringkasan'],
     kebaya: '#C9A45C', kain: '#5A2333', hair: '#2B2118', head: { kind: 'mahkota', color: '#E8C76A' }, acc: ['selendang'], sash: '#8E2F48',
@@ -29,7 +29,7 @@ export const AGENTS = [
     ask: 'Ringkas kondisi butik hari ini',
   },
   {
-    id: 'pesanan', nick: 'Sekar', name: 'Pesanan & Jadwal', room: 'pesanan',
+    id: 'pesanan', nick: 'Cinderella', name: 'Pesanan & Jadwal', room: 'pesanan',
     role: 'Pesanan sewa, pembayaran, jadwal, dan ketersediaan tanggal',
     tools: ['cari_pesanan', 'buat_pesanan', 'catat_pembayaran', 'jadwal', 'cek_ketersediaan'],
     kebaya: '#E08AA3', kain: '#4A2F27', hair: '#33241B', head: { kind: 'sanggul', color: '#F7C6D3' }, acc: [],
@@ -37,7 +37,7 @@ export const AGENTS = [
     ask: 'Siapa yang masih punya sisa tagihan?',
   },
   {
-    id: 'koleksi', nick: 'Ayu', name: 'Koleksi', room: 'koleksi',
+    id: 'koleksi', nick: 'Aurora', name: 'Koleksi', room: 'koleksi',
     role: 'Katalog kebaya, unit yang tersedia, dan perawatan',
     tools: ['cari_kebaya', 'catat_kerusakan'],
     kebaya: '#7FB08A', kain: '#4B3A2A', hair: '#3A2A1C', head: { kind: 'cepol', color: '#FFFFFF' }, acc: ['meteran'],
@@ -45,7 +45,7 @@ export const AGENTS = [
     ask: 'Kebaya apa yang tersedia untuk wisuda tanggal 20 sampai 21 bulan depan?',
   },
   {
-    id: 'keuangan', nick: 'Ratna', name: 'Keuangan & Laporan', room: 'keuangan',
+    id: 'keuangan', nick: 'Belle', name: 'Keuangan & Laporan', room: 'keuangan',
     role: 'Uang masuk, pengeluaran, dan file laporan untuk diunduh',
     tools: ['keuangan', 'catat_pengeluaran', 'buat_file'],
     kebaya: '#9B7CC4', kain: '#3E2A45', hair: '#2A2420', head: { kind: 'pita', color: '#8E2F48' }, acc: ['kacamata'],
@@ -53,7 +53,7 @@ export const AGENTS = [
     ask: 'Berapa uang masuk dan pengeluaran bulan ini?',
   },
   {
-    id: 'layanan', nick: 'Melati', name: 'Pelanggan & WhatsApp', room: 'layanan',
+    id: 'layanan', nick: 'Ariel', name: 'Pelanggan & WhatsApp', room: 'layanan',
     role: 'Data pelanggan serta membaca dan mengirim chat WhatsApp',
     tools: ['cari_pelanggan', 'wa_'],
     kebaya: '#58C08A', kain: '#2F4A3C', hair: '#33261B', head: { kind: 'headset', color: '#FBF6EE' }, acc: [],
